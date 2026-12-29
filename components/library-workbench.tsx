@@ -1,0 +1,133 @@
+"use client";
+
+import { useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
+import { useLocale } from "@/components/providers";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  getLibrarySnapshot,
+  getServerLibrary,
+  subscribeClientStore,
+  writeDraft,
+  writeLibrary,
+} from "@/lib/client-store";
+import { type SavedPrompt } from "@/lib/library";
+
+export function LibraryWorkbench() {
+  const { t } = useLocale();
+  const router = useRouter();
+  const items = useSyncExternalStore(
+    subscribeClientStore,
+    getLibrarySnapshot,
+    getServerLibrary,
+  );
+  const [error, setError] = useState("");
+
+  function persist(next: SavedPrompt[]) {
+    writeLibrary(next);
+  }
+
+  function restore(item: SavedPrompt, versionId: string) {
+    const version = item.versions.find((entry) => entry.id === versionId);
+    if (!version) return;
+    writeDraft(version.spec);
+    router.push("/");
+  }
+
+  function exportLibrary() {
+    const blob = new Blob([JSON.stringify(items, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "advanced-prompt-angine-library.json";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function importLibrary(file: File) {
+    try {
+      const parsed = JSON.parse(await file.text()) as SavedPrompt[];
+      if (!Array.isArray(parsed)) throw new Error("invalid");
+      persist(parsed);
+      setError("");
+    } catch {
+      setError(t.importError);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-heading text-2xl">{t.library}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t.toolsNote}</p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={exportLibrary}>
+            {t.exportJson}
+          </Button>
+          <label className="inline-flex">
+            <input
+              type="file"
+              accept="application/json"
+              className="sr-only"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void importLibrary(file);
+              }}
+            />
+            <span className="inline-flex h-8 cursor-pointer items-center rounded-lg border border-border px-2.5 text-sm">
+              {t.importJson}
+            </span>
+          </label>
+        </div>
+      </div>
+      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {items.length === 0 ? (
+        <Card>
+          <CardContent className="pt-4 text-sm text-muted-foreground">
+            {t.libraryEmpty}
+          </CardContent>
+        </Card>
+      ) : (
+        items.map((item) => (
+          <Card key={item.id}>
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
+              <CardTitle>{item.name}</CardTitle>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => persist(items.filter((entry) => entry.id !== item.id))}
+              >
+                {t.delete}
+              </Button>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3">
+              <div className="text-xs text-muted-foreground">{t.versions}</div>
+              {item.versions.map((version) => (
+                <div
+                  key={version.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
+                >
+                  <div>
+                    <div className="text-sm">
+                      {new Date(version.createdAt).toLocaleString()}
+                    </div>
+                    <Badge variant="secondary">
+                      {t.score}: {version.score}
+                    </Badge>
+                  </div>
+                  <Button size="sm" onClick={() => restore(item, version.id)}>
+                    {t.restore}
+                  </Button>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        ))
+      )}
+    </div>
+  );
+}

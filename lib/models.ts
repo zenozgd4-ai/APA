@@ -1,0 +1,115 @@
+import { mockRun } from "./engine/mock";
+import type { PromptSpec, RunResult } from "./engine/types";
+
+const MAX_PROMPT = 16_000;
+
+function liveProvider(): { name: string; key: string } | null {
+  if (process.env.OPENAI_API_KEY) {
+    return { name: "openai", key: process.env.OPENAI_API_KEY };
+  }
+  if (process.env.ANTHROPIC_API_KEY) {
+    return { name: "anthropic", key: process.env.ANTHROPIC_API_KEY };
+  }
+  if (process.env.GEMINI_API_KEY) {
+    return { name: "gemini", key: process.env.GEMINI_API_KEY };
+  }
+  return null;
+}
+
+export function modelStatus(): { live: boolean; provider: string | null } {
+  const provider = liveProvider();
+  return { live: Boolean(provider), provider: provider?.name ?? null };
+}
+
+export async function runPrompt(spec: PromptSpec, assembled: string): Promise<RunResult> {
+  const prompt = assembled.slice(0, MAX_PROMPT);
+  const provider = liveProvider();
+  if (!provider) {
+    return { mode: "sample", provider: null, text: mockRun(spec, prompt) };
+  }
+
+  try {
+    if (provider.name === "openai") {
+      const text = await callOpenAI(provider.key, prompt);
+      return { mode: "live", provider: "openai", text };
+    }
+    if (provider.name === "anthropic") {
+      const text = await callAnthropic(provider.key, prompt);
+      return { mode: "live", provider: "anthropic", text };
+    }
+    const text = await callGemini(provider.key, prompt);
+    return { mode: "live", provider: "gemini", text };
+  } catch {
+    return { mode: "sample", provider: null, text: mockRun(spec, prompt) };
+  }
+}
+
+async function callOpenAI(key: string, prompt: string): Promise<string> {
+  const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: "gpt-4o-mini",
+      temperature: 0.3,
+      max_tokens: 1200,
+      messages: [{ role: "user", content: prompt }],
+    }),
+  });
+  if (!response.ok) throw new Error("openai failed");
+  const data = (await response.json()) as {
+    choices?: { message?: { content?: string } }[];
+  };
+  const text = data.choices?.[0]?.message?.content?.trim();
+  if (!text) throw new Error("empty openai");
+  return text;
+}
+
+async function callAnthropic(key: string, prompt: string): Promise<string> {
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "x-api-key": key,
+      "anthropic-version": "2023-06-01",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: "claude-3-5-haiku-latest",
+      max_tokens: 1200,
+      messages: [{ role: "user", content: prompt }],
+    }),
+  });
+  if (!response.ok) throw new Error("anthropic failed");
+  const data = (await response.json()) as {
+    content?: { type?: string; text?: string }[];
+  };
+  const text = data.content?.find((part) => part.type === "text")?.text?.trim();
+  if (!text) throw new Error("empty anthropic");
+  return text;
+}
+
+async function callGemini(key: string, prompt: string): Promise<string> {
+  const response = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": key,
+      },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.3, maxOutputTokens: 1200 },
+      }),
+    },
+  );
+  if (!response.ok) throw new Error("gemini failed");
+  const data = (await response.json()) as {
+    candidates?: { content?: { parts?: { text?: string }[] } }[];
+  };
+  const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+  if (!text) throw new Error("empty gemini");
+  return text;
+}
