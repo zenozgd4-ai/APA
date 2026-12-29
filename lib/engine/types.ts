@@ -1,4 +1,4 @@
-export type Locale = "ar" | "en";
+export type Locale = "en" | "fr";
 
 export type TechniqueId =
   | "cot"

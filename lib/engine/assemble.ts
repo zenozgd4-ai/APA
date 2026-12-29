@@ -1,9 +1,6 @@
 import { TECHNIQUE_MAP } from "./techniques";
+import { tx } from "./text";
 import type { Locale, PromptSpec } from "./types";
-
-function line(locale: Locale, ar: string, en: string): string {
-  return locale === "ar" ? ar : en;
-}
 
 function section(title: string, body: string): string {
   return `## ${title}\n${body.trim()}`;
@@ -15,30 +12,25 @@ export function assemblePrompt(spec: PromptSpec): string {
   const enabled = new Set(spec.techniques);
 
   blocks.push(
-    line(
+    tx(
       locale,
-      "# أمر هندسي متقدم\nنفّذ هذا الأمر كمهمة موجّهة. التزم بالأقسام أدناه ولا تتجاوز القيود.",
       "# Advanced engineered prompt\nTreat this as a directed task. Follow the sections below and do not cross the constraints.",
+      "# Prompt avancé\nTraitez ceci comme une tâche dirigée. Suivez les sections ci-dessous et ne dépassez pas les contraintes.",
     ),
   );
 
   if (enabled.has("role") && spec.role.trim()) {
-    blocks.push(
-      section(
-        line(locale, "الدور", "Role"),
-        spec.role.trim(),
-      ),
-    );
+    blocks.push(section(tx(locale, "Role", "Rôle"), spec.role.trim()));
   }
 
   if (enabled.has("meta")) {
     blocks.push(
       section(
-        line(locale, "الأمر الوصفي", "Meta-prompt"),
-        line(
+        tx(locale, "Meta-prompt", "Méta-prompt"),
+        tx(
           locale,
-          "قبل الإجابة النهائية: أعد صياغة المهمة بأوضح شكل ممكن، واذكر الافتراضات الناقصة، ثم أجب وفق الصياغة المحسّنة.",
           "Before the final answer: restate the task in the clearest form, list missing assumptions, then answer using the improved wording.",
+          "Avant la réponse finale : reformulez la tâche le plus clairement possible, listez les hypothèses manquantes, puis répondez selon la formulation améliorée.",
         ),
       ),
     );
@@ -46,9 +38,8 @@ export function assemblePrompt(spec: PromptSpec): string {
 
   blocks.push(
     section(
-      line(locale, "المهمة", "Task"),
-      spec.task.trim() ||
-        line(locale, "[اكتب المهمة هنا]", "[Write the task here]"),
+      tx(locale, "Task", "Tâche"),
+      spec.task.trim() || tx(locale, "[Write the task here]", "[Écrivez la tâche ici]"),
     ),
   );
 
@@ -56,24 +47,24 @@ export function assemblePrompt(spec: PromptSpec): string {
     const docs = spec.documents.filter((doc) => doc.body.trim());
     const body =
       docs.length === 0
-        ? line(
+        ? tx(
             locale,
-            "لا توجد وثائق مرفقة بعد. لا تعتمد على معرفة عامة غير مؤكدة.",
             "No source documents are attached yet. Do not rely on unverified general knowledge.",
+            "Aucun document source n'est encore joint. Ne vous appuyez pas sur des connaissances générales non vérifiées.",
           )
         : docs
             .map(
               (doc, index) =>
-                `### ${line(locale, "مصدر", "Source")} ${index + 1}: ${doc.title.trim() || line(locale, "بدون عنوان", "Untitled")}\n${doc.body.trim()}`,
+                `### ${tx(locale, "Source", "Source")} ${index + 1}: ${doc.title.trim() || tx(locale, "Untitled", "Sans titre")}\n${doc.body.trim()}`,
             )
             .join("\n\n");
     blocks.push(
       section(
-        line(locale, "المصادر المسترجعة", "Retrieved sources"),
-        `${body}\n\n${line(
+        tx(locale, "Retrieved sources", "Sources récupérées"),
+        `${body}\n\n${tx(
           locale,
-          "اعتمد على هذه المصادر أولاً. عند كل ادعاء جوهري اذكر رقم المصدر. إذا لم تجد المعلومة في المصادر فصرّح بذلك.",
           "Rely on these sources first. Cite the source number for every material claim. If a fact is not in the sources, say so.",
+          "Appuyez-vous d'abord sur ces sources. Citez le numéro de source pour chaque affirmation importante. Si un fait n'y figure pas, dites-le.",
         )}`,
       ),
     );
@@ -85,62 +76,62 @@ export function assemblePrompt(spec: PromptSpec): string {
     );
     const body =
       examples.length === 0
-        ? line(
+        ? tx(
             locale,
-            "لم تُضف أمثلة بعد. التزم بشكل الإجابة المطلوب في قسم الإخراج.",
             "No examples were added yet. Follow the output shape in the output section.",
+            "Aucun exemple n'a encore été ajouté. Suivez la forme de sortie indiquée dans la section de sortie.",
           )
         : examples
             .map(
               (example, index) =>
-                `${line(locale, "مثال", "Example")} ${index + 1}\n${line(locale, "المدخل", "Input")}: ${example.input.trim()}\n${line(locale, "المخرج", "Output")}: ${example.output.trim()}`,
+                `${tx(locale, "Example", "Exemple")} ${index + 1}\n${tx(locale, "Input", "Entrée")}: ${example.input.trim()}\n${tx(locale, "Output", "Sortie")}: ${example.output.trim()}`,
             )
             .join("\n\n");
-    blocks.push(section(line(locale, "أمثلة النمط", "Pattern examples"), body));
+    blocks.push(section(tx(locale, "Pattern examples", "Exemples de forme"), body));
   }
 
   const reasoning: string[] = [];
   if (enabled.has("cot")) {
     reasoning.push(
-      line(
+      tx(
         locale,
-        "فكّر خطوة بخطوة. اعرض الخطوات مرقمة، واشرح سبب كل خطوة قبل الانتقال للتالية، ثم أعط النتيجة النهائية في قسم مستقل.",
         "Think step by step. Number the steps, explain why each step follows, then give the final result in its own section.",
+        "Raisonnez étape par étape. Numérotez les étapes, expliquez pourquoi chacune suit, puis donnez le résultat final dans une section séparée.",
       ),
     );
   }
   if (enabled.has("tot")) {
     reasoning.push(
-      line(
+      tx(
         locale,
-        `استكشف ${spec.totBranches} مسارات تفكير مختلفة. لكل مسار: الفكرة، نقاط القوة، نقاط الضعف، ودرجة من 10. بعد المقارنة اختر مساراً واحداً وبرّر الاختيار.`,
         `Explore ${spec.totBranches} distinct reasoning paths. For each path: the idea, strengths, weaknesses, and a score out of 10. After comparing them, pick one path and justify the choice.`,
+        `Explorez ${spec.totBranches} pistes de raisonnement distinctes. Pour chaque piste : l'idée, les forces, les faiblesses et une note sur 10. Après comparaison, retenez une piste et justifiez le choix.`,
       ),
     );
   }
   if (enabled.has("selfConsistency")) {
     reasoning.push(
-      line(
+      tx(
         locale,
-        `ولّد ${spec.consistencyRuns} محاولات مستقلة للإجابة. قارنها، واستبعد المتناقض، ثم اعتمد الإجابة الأكثر اتساقاً واذكر درجة الاتفاق.`,
         `Produce ${spec.consistencyRuns} independent attempts. Compare them, drop contradictions, keep the most consistent answer, and report the agreement level.`,
+        `Produisez ${spec.consistencyRuns} essais indépendants. Comparez-les, écartez les contradictions, gardez la réponse la plus cohérente et indiquez le niveau d'accord.`,
       ),
     );
   }
   if (reasoning.length > 0) {
     blocks.push(
-      section(line(locale, "بروتوكول التفكير", "Reasoning protocol"), reasoning.join("\n")),
+      section(tx(locale, "Reasoning protocol", "Protocole de raisonnement"), reasoning.join("\n")),
     );
   }
 
   if (enabled.has("chaining")) {
     blocks.push(
       section(
-        line(locale, "ملاحظة السلسلة", "Chaining note"),
-        line(
+        tx(locale, "Chaining note", "Note de chaînage"),
+        tx(
           locale,
-          "هذه المهمة جزء من سلسلة. أنجز هذه الخطوة فقط، وأعد مخرجاً يمكن أن يصبح مدخل الخطوة التالية دون شرح زائد.",
           "This task is one step in a chain. Complete only this step, and return an output that can feed the next step without extra commentary.",
+          "Cette tâche est une étape d'une chaîne. Terminez uniquement cette étape et renvoyez une sortie utilisable par l'étape suivante, sans commentaire superflu.",
         ),
       ),
     );
@@ -151,7 +142,7 @@ export function assemblePrompt(spec: PromptSpec): string {
     if (rules.length > 0) {
       blocks.push(
         section(
-          line(locale, "القيود والقواعد", "Constraints and guardrails"),
+          tx(locale, "Constraints and guardrails", "Contraintes et garde-fous"),
           rules.map((rule, index) => `${index + 1}. ${rule}`).join("\n"),
         ),
       );
@@ -159,7 +150,7 @@ export function assemblePrompt(spec: PromptSpec): string {
   }
 
   if (enabled.has("structured")) {
-    blocks.push(section(line(locale, "شكل الإخراج", "Output format"), formatInstructions(spec)));
+    blocks.push(section(tx(locale, "Output format", "Format de sortie"), formatInstructions(spec)));
   }
 
   const used = spec.techniques
@@ -168,8 +159,8 @@ export function assemblePrompt(spec: PromptSpec): string {
     .join(" · ");
   blocks.push(
     section(
-      line(locale, "التقنيات المفعّلة", "Enabled techniques"),
-      used || line(locale, "لا توجد تقنيات متقدمة مفعّلة.", "No advanced techniques enabled."),
+      tx(locale, "Enabled techniques", "Techniques activées"),
+      used || tx(locale, "No advanced techniques enabled.", "Aucune technique avancée n'est activée."),
     ),
   );
 
@@ -180,38 +171,34 @@ function formatInstructions(spec: PromptSpec): string {
   const locale = spec.locale;
   switch (spec.outputFormat) {
     case "json":
-      return line(
+      return tx(
         locale,
-        `أعد كائن JSON صالحاً فقط، بلا مقدمة وبلا Markdown. التزم بهذا المخطط:\n${spec.jsonSchema.trim()}`,
         `Return only valid JSON, with no preface and no Markdown. Follow this schema:\n${spec.jsonSchema.trim()}`,
+        `Renvoyez uniquement du JSON valide, sans préambule ni Markdown. Suivez ce schéma :\n${spec.jsonSchema.trim()}`,
       );
     case "table":
-      return line(
+      return tx(
         locale,
-        "أعد جدولاً بعناوين أعمدة واضحة. صف واحد لكل عنصر. لا تضف فقرات خارج الجدول إلا لملاحظة قصيرة عند الحاجة.",
         "Return a table with clear column headers. One row per item. Add prose outside the table only for a short note if needed.",
+        "Renvoyez un tableau avec des en-têtes clairs. Une ligne par élément. Ajoutez du texte hors tableau seulement pour une courte note si besoin.",
       );
     case "list":
-      return line(
+      return tx(
         locale,
-        "أعد قائمة مرقمة. كل بند جملة واحدة مكتملة. ضع الخلاصة في البند الأخير.",
         "Return a numbered list. Each item is one complete sentence. Put the conclusion in the last item.",
+        "Renvoyez une liste numérotée. Chaque élément est une phrase complète. Placez la conclusion dans le dernier élément.",
       );
     case "markdown":
-      return line(
+      return tx(
         locale,
-        "أعد الإجابة بصيغة Markdown: عنوان للنتيجة، ثم الأقسام، ثم الخلاصة. استخدم عناوين قصيرة.",
         "Return Markdown: a result heading, then sections, then a conclusion. Keep headings short.",
+        "Renvoyez du Markdown : un titre de résultat, puis des sections, puis une conclusion. Gardez des titres courts.",
       );
     default:
-      return line(
-        locale,
-        "أجب بنثر واضح ومباشر.",
-        "Answer in clear, direct prose.",
-      );
+      return tx(locale, "Answer in clear, direct prose.", "Répondez en prose claire et directe.");
   }
 }
 
 export function assembleNaive(task: string, locale: Locale): string {
-  return task.trim() || (locale === "ar" ? "[المهمة]" : "[Task]");
+  return task.trim() || tx(locale, "[Task]", "[Tâche]");
 }

@@ -36,7 +36,7 @@ export function Providers({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = locale;
-    document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
+    document.documentElement.dir = "ltr";
   }, [locale]);
 
   const value = useMemo(
@@ -50,7 +50,7 @@ export function Providers({ children }: { children: ReactNode }) {
 
   return (
     <LocaleContext.Provider value={value}>
-      <DirectionProvider direction={locale === "ar" ? "rtl" : "ltr"}>
+      <DirectionProvider direction="ltr">
         <TooltipProvider>{children}</TooltipProvider>
       </DirectionProvider>
     </LocaleContext.Provider>

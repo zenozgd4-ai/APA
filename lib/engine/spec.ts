@@ -8,7 +8,7 @@ export function createId(): string {
   return `id_${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export function emptySpec(locale: Locale = "ar"): PromptSpec {
+export function emptySpec(locale: Locale = "en"): PromptSpec {
   return {
     locale,
     task: "",
@@ -25,19 +25,19 @@ export function emptySpec(locale: Locale = "ar"): PromptSpec {
 }
 
 export function defaultJsonSchema(locale: Locale): string {
-  if (locale === "en") {
+  if (locale === "fr") {
     return `{
+  "reponse": "texte",
+  "confiance": "haute | moyenne | basse",
+  "preuves": ["texte"],
+  "inconnues": ["texte"]
+}`;
+  }
+  return `{
   "answer": "string",
   "confidence": "high | medium | low",
   "evidence": ["string"],
   "unknowns": ["string"]
-}`;
-  }
-  return `{
-  "الإجابة": "نص",
-  "الثقة": "عالية | متوسطة | منخفضة",
-  "الأدلة": ["نص"],
-  "ما_لم_يُعرف": ["نص"]
 }`;
 }
 

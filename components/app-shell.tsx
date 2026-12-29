@@ -71,20 +71,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
           <nav className="picker-dock hidden lg:flex">{items(false)}</nav>
           <div className="flex items-center gap-2">
-            <Button
-              variant="default"
-              onClick={() => setLocale(locale === "ar" ? "en" : "ar")}
-            >
-              {t.language}
-            </Button>
+            <div className="picker-dock shrink-0" role="group" aria-label={t.languageLabel}>
+              <button
+                type="button"
+                className="picker-btn px-3"
+                aria-pressed={locale === "en"}
+                onClick={() => setLocale("en")}
+              >
+                {t.languageEn}
+              </button>
+              <button
+                type="button"
+                className="picker-btn px-3"
+                aria-pressed={locale === "fr"}
+                onClick={() => setLocale("fr")}
+              >
+                {t.languageFr}
+              </button>
+            </div>
             <Sheet open={open} onOpenChange={setOpen}>
               <SheetTrigger
                 render={<Button variant="outline" size="icon" className="lg:hidden" />}
               >
                 <Menu />
-                <span className="sr-only">Menu</span>
+                <span className="sr-only">{t.menu}</span>
               </SheetTrigger>
-              <SheetContent side={locale === "ar" ? "right" : "left"}>
+              <SheetContent side="left" closeLabel={t.close}>
                 <SheetHeader>
                   <SheetTitle>{t.product}</SheetTitle>
                 </SheetHeader>

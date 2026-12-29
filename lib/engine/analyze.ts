@@ -10,12 +10,6 @@ import type {
 
 const KIND_HINTS: Record<TaskKind, string[]> = {
   reasoning: [
-    "احسب",
-    "حل",
-    "مسألة",
-    "برهن",
-    "لماذا",
-    "خطوة",
     "solve",
     "calculate",
     "compute",
@@ -26,62 +20,64 @@ const KIND_HINTS: Record<TaskKind, string[]> = {
     "equation",
     "logic",
     "puzzle",
+    "résoudre",
+    "calculer",
+    "intérêt",
+    "équation",
+    "dépôt",
   ],
   analysis: [
-    "حلل",
-    "قارن",
-    "قيّم",
-    "استراتيجية",
     "analyze",
     "compare",
     "evaluate",
     "strategy",
     "tradeoff",
     "recommend",
+    "analyser",
+    "comparer",
+    "évaluer",
+    "recommander",
+    "stratégie",
   ],
   extraction: [
-    "استخرج",
-    "صنّف",
-    "جدول",
-    "json",
-    "حقول",
     "extract",
     "parse",
     "fields",
     "schema",
     "classify",
+    "extraire",
+    "champs",
+    "schéma",
   ],
   writing: [
-    "اكتب",
-    "صغ",
-    "رسالة",
-    "مقال",
     "write",
     "draft",
     "email",
     "essay",
     "rewrite",
+    "écrire",
+    "rédiger",
+    "courriel",
+    "essai",
   ],
   classification: [
-    "صنّف",
-    "فئة",
-    "نوع",
     "classify",
     "label",
     "category",
     "sentiment",
+    "classer",
+    "catégorie",
+    "étiquette",
   ],
   factual: [
-    "ما هو",
-    "متى",
-    "أين",
-    "وثيقة",
-    "مصدر",
     "what is",
     "when",
     "according",
     "document",
     "source",
+    "selon",
+    "quand",
+    "où",
   ],
   general: [],
 };
@@ -145,8 +141,8 @@ export function recommendTechniques(spec: PromptSpec): TechniqueId[] {
   );
 }
 
-function t(locale: Locale, ar: string, en: string): string {
-  return locale === "ar" ? ar : en;
+function t(locale: Locale, en: string, fr: string): string {
+  return locale === "fr" ? fr : en;
 }
 
 export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
@@ -156,53 +152,53 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
   const checks: ScoreCheck[] = [
     {
       id: "task",
-      label: t(locale, "المهمة واضحة", "Task is stated"),
+      label: t(locale, "Task is stated", "La tâche est formulée"),
       passed: spec.task.trim().length >= 12,
       weight: 16,
       hint: t(
         locale,
-        "اكتب المهمة بجملة كاملة تحدد المطلوب والنطاق.",
         "Write a full sentence that names the job and its scope.",
+        "Écrivez une phrase complète qui nomme la tâche et son périmètre.",
       ),
     },
     {
       id: "role",
-      label: t(locale, "دور محدد", "Role is assigned"),
+      label: t(locale, "Role is assigned", "Un rôle est attribué"),
       passed: spec.techniques.includes("role") && spec.role.trim().length >= 8,
       weight: 10,
       hint: t(
         locale,
-        "عيّن دوراً مهنياً يطابق المهمة.",
         "Assign a professional role that matches the task.",
+        "Attribuez un rôle professionnel qui correspond à la tâche.",
       ),
     },
     {
       id: "constraints",
-      label: t(locale, "قيود صريحة", "Guardrails are explicit"),
+      label: t(locale, "Guardrails are explicit", "Les garde-fous sont explicites"),
       passed:
         spec.techniques.includes("constraints") &&
         spec.constraints.filter((rule) => rule.trim()).length >= 2,
       weight: 14,
       hint: t(
         locale,
-        "أضف قاعدتين على الأقل تمنعان الاختلاق وتحددان مصدر الإجابة.",
         "Add at least two rules that ban invention and name the source of truth.",
+        "Ajoutez au moins deux règles qui interdisent l'invention et nomment la source de vérité.",
       ),
     },
     {
       id: "structure",
-      label: t(locale, "إخراج منظم", "Output is structured"),
+      label: t(locale, "Output is structured", "La sortie est structurée"),
       passed: spec.techniques.includes("structured") && spec.outputFormat !== "free",
       weight: 10,
       hint: t(
         locale,
-        "اطلب Markdown أو جدولاً أو JSON حتى تسهل مراجعة النتيجة.",
         "Ask for Markdown, a table, or JSON so the result is easy to inspect.",
+        "Demandez du Markdown, un tableau ou du JSON pour faciliter la relecture.",
       ),
     },
     {
       id: "reasoning",
-      label: t(locale, "توجيه لطريقة التفكير", "Reasoning is directed"),
+      label: t(locale, "Reasoning is directed", "Le raisonnement est dirigé"),
       passed:
         kind === "writing" ||
         spec.techniques.includes("cot") ||
@@ -211,13 +207,13 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
       weight: 12,
       hint: t(
         locale,
-        "للمهام المعقدة فعّل CoT أو ToT أو الاتساق الذاتي.",
         "For hard tasks, enable CoT, ToT, or self-consistency.",
+        "Pour les tâches difficiles, activez CoT, ToT ou l'auto-cohérence.",
       ),
     },
     {
       id: "examples",
-      label: t(locale, "أمثلة عند الحاجة", "Examples when needed"),
+      label: t(locale, "Examples when needed", "Des exemples si besoin"),
       passed:
         !recommended.includes("fewShot") ||
         (spec.techniques.includes("fewShot") &&
@@ -225,13 +221,13 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
       weight: 10,
       hint: t(
         locale,
-        "أضف مثالاً مكتملاً يوضح شكل الإجابة المطلوب.",
         "Add one complete example that shows the desired answer shape.",
+        "Ajoutez un exemple complet qui montre la forme de réponse attendue.",
       ),
     },
     {
       id: "grounding",
-      label: t(locale, "تأريض بالمصادر", "Grounded in sources"),
+      label: t(locale, "Grounded in sources", "Ancré dans les sources"),
       passed:
         !recommended.includes("rag") ||
         (spec.techniques.includes("rag") &&
@@ -239,30 +235,30 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
       weight: 10,
       hint: t(
         locale,
-        "ألصق الوثيقة أو البيانات التي يجب أن يعتمد عليها النموذج.",
         "Paste the document or data the model must rely on.",
+        "Collez le document ou les données sur lesquels le modèle doit s'appuyer.",
       ),
     },
     {
       id: "coverage",
-      label: t(locale, "تغطية التقنيات الموصى بها", "Recommended techniques covered"),
+      label: t(locale, "Recommended techniques covered", "Techniques recommandées couvertes"),
       passed: recommended.every((id) => spec.techniques.includes(id)),
       weight: 10,
       hint: t(
         locale,
-        "فعّل التقنيات التي يقترحها المحرك لنوع هذه المهمة.",
         "Enable the techniques the engine recommends for this task type.",
+        "Activez les techniques que le moteur recommande pour ce type de tâche.",
       ),
     },
     {
       id: "length",
-      label: t(locale, "الأمر مكتمل وغير مفرط", "Prompt is complete, not bloated"),
+      label: t(locale, "Prompt is complete, not bloated", "Le prompt est complet, sans surcharge"),
       passed: assembled.trim().length >= 80 && assembled.trim().length <= 8000,
       weight: 8,
       hint: t(
         locale,
-        "الأمر القصير جداً يترك النموذج يخمّن، والطويل جداً يشتته.",
         "A prompt that is too short leaves the model guessing; one that is too long dilutes the task.",
+        "Un prompt trop court laisse le modèle deviner ; un prompt trop long dilue la tâche.",
       ),
     },
   ];
@@ -281,13 +277,13 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
 
 export function kindLabel(kind: TaskKind, locale: Locale): string {
   const labels: Record<TaskKind, Record<Locale, string>> = {
-    reasoning: { ar: "استدلال", en: "Reasoning" },
-    analysis: { ar: "تحليل", en: "Analysis" },
-    extraction: { ar: "استخراج", en: "Extraction" },
-    writing: { ar: "كتابة", en: "Writing" },
-    classification: { ar: "تصنيف", en: "Classification" },
-    factual: { ar: "وقائع", en: "Factual" },
-    general: { ar: "عامة", en: "General" },
+    reasoning: { en: "Reasoning", fr: "Raisonnement" },
+    analysis: { en: "Analysis", fr: "Analyse" },
+    extraction: { en: "Extraction", fr: "Extraction" },
+    writing: { en: "Writing", fr: "Rédaction" },
+    classification: { en: "Classification", fr: "Classification" },
+    factual: { en: "Factual", fr: "Factuel" },
+    general: { en: "General", fr: "Général" },
   };
   return labels[kind][locale];
 }

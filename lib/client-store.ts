@@ -1,13 +1,14 @@
+import { localizeSampleSpec } from "./engine/samples";
 import { emptySpec } from "./engine/spec";
 import type { Locale, PromptSpec } from "./engine/types";
 import { loadLibrary, saveLibrary, type SavedPrompt } from "./library";
 
 const listeners = new Set<() => void>();
 
-const SERVER_DRAFT = emptySpec("ar");
+const SERVER_DRAFT = emptySpec("en");
 const SERVER_LIBRARY: SavedPrompt[] = [];
 
-let localeCache: Locale = "ar";
+let localeCache: Locale = "en";
 let draftRaw: string | null = null;
 let draftCache: PromptSpec = SERVER_DRAFT;
 let libraryRaw: string | null = null;
@@ -28,17 +29,44 @@ export function subscribeClientStore(listener: () => void) {
 
 export function getLocaleSnapshot(): Locale {
   const stored = window.localStorage.getItem("apa.locale");
-  localeCache = stored === "en" ? "en" : "ar";
+  localeCache = stored === "fr" ? "fr" : "en";
   return localeCache;
 }
 
 export function getServerLocale(): Locale {
-  return "ar";
+  return "en";
 }
 
 export function writeLocale(locale: Locale) {
   window.localStorage.setItem("apa.locale", locale);
   localeCache = locale;
+  const raw = window.localStorage.getItem("apa.studio.draft");
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as PromptSpec;
+      const next =
+        parsed.locale === "en" || parsed.locale === "fr"
+          ? parsed.locale === locale
+            ? { ...parsed, locale }
+            : (localizeSampleSpec(parsed, locale) ?? {
+                ...parsed,
+                locale,
+                constraints: emptySpec(locale).constraints,
+                jsonSchema: emptySpec(locale).jsonSchema,
+              })
+          : emptySpec(locale);
+      const serialized = JSON.stringify(next);
+      window.localStorage.setItem("apa.studio.draft", serialized);
+      draftRaw = serialized;
+      draftCache = next;
+    } catch {
+      const next = emptySpec(locale);
+      const serialized = JSON.stringify(next);
+      window.localStorage.setItem("apa.studio.draft", serialized);
+      draftRaw = serialized;
+      draftCache = next;
+    }
+  }
   emit();
 }
 
@@ -53,7 +81,20 @@ export function getDraftSnapshot(locale: Locale): PromptSpec {
     return draftCache;
   }
   try {
-    draftCache = { ...(JSON.parse(raw) as PromptSpec), locale };
+    const parsed = JSON.parse(raw) as PromptSpec;
+    if (parsed.locale !== "en" && parsed.locale !== "fr") {
+      draftCache = emptySpec(locale);
+      return draftCache;
+    }
+    const defaults = emptySpec(locale);
+    draftCache = {
+      ...parsed,
+      locale,
+      constraints:
+        parsed.locale === locale ? parsed.constraints : defaults.constraints,
+      jsonSchema:
+        parsed.locale === locale ? parsed.jsonSchema : defaults.jsonSchema,
+    };
   } catch {
     draftCache = emptySpec(locale);
   }

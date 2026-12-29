@@ -54,7 +54,7 @@ export function upsertPrompt(
   }
   const created: SavedPrompt = {
     id: version.id,
-    name: name.trim() || "Untitled",
+    name: name.trim() || (version.spec.locale === "fr" ? "Sans titre" : "Untitled"),
     updatedAt: now,
     versions: [version],
   };

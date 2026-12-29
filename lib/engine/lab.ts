@@ -26,25 +26,25 @@ export function buildLabVariants(spec: PromptSpec): LabVariant[] {
     [
       {
         id: "naive",
-        name: { ar: "أمر مباشر", en: "Direct prompt" },
+        name: { en: "Direct prompt", fr: "Prompt direct" },
         prompt: naive,
         spec: { ...cloneSpec(spec), techniques: [], role: "", constraints: [] },
       },
       {
         id: "guided",
-        name: { ar: "دور + قيود", en: "Role + guardrails" },
+        name: { en: "Role + guardrails", fr: "Rôle + garde-fous" },
         prompt: assemblePrompt(guided),
         spec: guided,
       },
       {
         id: "reasoning",
-        name: { ar: "تفكير موجّه", en: "Directed reasoning" },
+        name: { en: "Directed reasoning", fr: "Raisonnement dirigé" },
         prompt: assemblePrompt(reasoning),
         spec: reasoning,
       },
       {
         id: "full",
-        name: { ar: "المحرك الكامل", en: "Full engine" },
+        name: { en: "Full engine", fr: "Moteur complet" },
         prompt: assemblePrompt(full),
         spec: full,
       },

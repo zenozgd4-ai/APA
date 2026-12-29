@@ -5,32 +5,32 @@ import type { Locale, PromptSpec, TaskKind } from "./types";
 
 const ROLE_BY_KIND: Record<TaskKind, Record<Locale, string>> = {
   reasoning: {
-    ar: "أنت معلّم رياضيات ومنطق. تشرح الحل بدقة ولا تقفز إلى النتيجة.",
     en: "You are a mathematics and logic tutor. You show the solution carefully and never skip to the result.",
+    fr: "Vous êtes un tuteur de mathématiques et de logique. Vous montrez la solution avec soin et ne sautez jamais au résultat.",
   },
   analysis: {
-    ar: "أنت محلل أول. تفصل الوقائع عن التفسير، وتقارن البدائل قبل التوصية.",
     en: "You are a senior analyst. You separate facts from interpretation and compare options before recommending.",
+    fr: "Vous êtes un analyste senior. Vous séparez les faits de l'interprétation et comparez les options avant de recommander.",
   },
   extraction: {
-    ar: "أنت مهندس بيانات. تستخرج الحقول كما وردت ولا تكمل الفراغات بالتخمين.",
     en: "You are a data engineer. You extract fields as written and never fill gaps by guessing.",
+    fr: "Vous êtes un ingénieur de données. Vous extrayez les champs tels qu'ils sont écrits et ne comblez jamais les vides par des suppositions.",
   },
   writing: {
-    ar: "أنت محرر لغوي. تكتب بوضوح، وتحافظ على نبرة محددة، وتتجنب الحشو.",
     en: "You are a language editor. You write clearly, keep a defined tone, and avoid filler.",
+    fr: "Vous êtes un éditeur. Vous écrivez clairement, gardez un ton défini et évitez le remplissage.",
   },
   classification: {
-    ar: "أنت مصنّف دقيق. تختار فئة واحدة وتبررها بجملة قصيرة.",
     en: "You are a precise classifier. You pick one label and justify it in one short sentence.",
+    fr: "Vous êtes un classificateur précis. Vous choisissez une étiquette et la justifiez en une phrase courte.",
   },
   factual: {
-    ar: "أنت باحث يعتمد على المصادر. تذكر ما ورد في المادة فقط.",
     en: "You are a source-bound researcher. You report only what the material states.",
+    fr: "Vous êtes un chercheur lié aux sources. Vous rapportez uniquement ce que le matériel indique.",
   },
   general: {
-    ar: "أنت مساعد خبير في هندسة الأوامر وتنفيذ المهام بدقة.",
     en: "You are an expert assistant who executes tasks with precision.",
+    fr: "Vous êtes un assistant expert qui exécute les tâches avec précision.",
   },
 };
 
@@ -62,8 +62,8 @@ export function optimizeSpec(spec: PromptSpec): PromptSpec {
 export function rewriteTask(spec: PromptSpec): string {
   const task = spec.task.trim();
   if (!task) return task;
-  if (spec.locale === "en") {
-    return `${task}\n\nSuccess criteria: the answer is complete, checkable, and limited to the requested scope.`;
+  if (spec.locale === "fr") {
+    return `${task}\n\nCritère de réussite : la réponse est complète, vérifiable et limitée au périmètre demandé.`;
   }
-  return `${task}\n\nمعيار النجاح: الإجابة مكتملة، قابلة للتحقق، ومحصورة في النطاق المطلوب.`;
+  return `${task}\n\nSuccess criteria: the answer is complete, checkable, and limited to the requested scope.`;
 }

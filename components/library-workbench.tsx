@@ -16,7 +16,7 @@ import {
 import { type SavedPrompt } from "@/lib/library";
 
 export function LibraryWorkbench() {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const router = useRouter();
   const items = useSyncExternalStore(
     subscribeClientStore,
@@ -113,7 +113,9 @@ export function LibraryWorkbench() {
                 >
                   <div>
                     <div className="text-sm">
-                      {new Date(version.createdAt).toLocaleString()}
+                      {new Date(version.createdAt).toLocaleString(
+                        locale === "fr" ? "fr-FR" : "en-US",
+                      )}
                     </div>
                     <Badge variant="secondary">
                       {t.score}: {version.score}

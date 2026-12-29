@@ -13,171 +13,171 @@ export const TECHNIQUES: Technique[] = [
   {
     id: "cot",
     code: "CoT",
-    name: { ar: "التفكير خطوة بخطوة", en: "Chain-of-Thought" },
+    name: { en: "Chain-of-Thought", fr: "Raisonnement pas à pas" },
     summary: {
-      ar: "يطلب من النموذج شرح مسار التفكير قبل النتيجة النهائية.",
       en: "Asks the model to show its reasoning before the final answer.",
+      fr: "Demande au modèle d'exposer son raisonnement avant la réponse finale.",
     },
     when: {
-      ar: "المسائل الحسابية، المنطق، والتحليل متعدد الخطوات.",
       en: "Math, logic, and multi-step analysis.",
+      fr: "Calcul, logique et analyse en plusieurs étapes.",
     },
     example: {
-      ar: "حل هذه المسألة خطوة بخطوة، واشرح كل خطوة.",
       en: "Solve this problem step by step and explain each step.",
+      fr: "Résolvez ce problème étape par étape et expliquez chaque étape.",
     },
   },
   {
     id: "fewShot",
     code: "Few-shot",
-    name: { ar: "الأوامر قليلة الأمثلة", en: "Few-Shot Prompting" },
+    name: { en: "Few-Shot Prompting", fr: "Prompt avec exemples" },
     summary: {
-      ar: "يعرض أمثلة محددة على شكل الإجابة قبل طرح السؤال.",
       en: "Shows concrete input/output examples before the real question.",
+      fr: "Montre des exemples concrets d'entrée et de sortie avant la vraie question.",
     },
     when: {
-      ar: "عندما يهم الأسلوب أو التصنيف أو شكل المخرجات.",
       en: "When style, labels, or output shape must stay consistent.",
+      fr: "Quand le style, les labels ou la forme de sortie doivent rester stables.",
     },
     example: {
-      ar: "مثال 1: المدخل … المخرج … ثم السؤال الحقيقي.",
       en: "Example 1: input … output … then the real question.",
+      fr: "Exemple 1 : entrée … sortie … puis la vraie question.",
     },
   },
   {
     id: "role",
     code: "Role",
-    name: { ar: "تحديد الدور", en: "Role Prompting" },
+    name: { en: "Role Prompting", fr: "Attribution de rôle" },
     summary: {
-      ar: "يبدأ الأمر بتعيين خبرة واضحة للنموذج.",
       en: "Opens the prompt by assigning a clear expert role.",
+      fr: "Ouvre le prompt en attribuant un rôle d'expert clair.",
     },
     when: {
-      ar: "المهام المتخصصة التي تحتاج منظوراً مهنياً.",
       en: "Specialized work that needs a professional lens.",
+      fr: "Travail spécialisé qui demande un regard professionnel.",
     },
     example: {
-      ar: "أنت خبير في الاقتصاد الكلي. حلّل الوضع الحالي…",
       en: "You are a macroeconomist. Analyze the current situation…",
+      fr: "Vous êtes macroéconomiste. Analysez la situation actuelle…",
     },
   },
   {
     id: "chaining",
     code: "Chain",
-    name: { ar: "سلسلة الأوامر", en: "Prompt Chaining" },
+    name: { en: "Prompt Chaining", fr: "Chaînage de prompts" },
     summary: {
-      ar: "يقسّم المهمة إلى أوامر متتالية، وناتج كل أمر يدخل التالي.",
       en: "Splits a hard task into sequential prompts, each feeding the next.",
+      fr: "Découpe une tâche difficile en prompts successifs, chacun alimentant le suivant.",
     },
     when: {
-      ar: "المهام الطويلة أو التحليلية التي يصعب إنجازها دفعة واحدة.",
       en: "Long or analytical jobs that fail as a single shot.",
+      fr: "Tâches longues ou analytiques qui échouent en une seule passe.",
     },
     example: {
-      ar: "أولاً استخرج الوقائع، ثم حلّل، ثم اكتب التوصية.",
       en: "First extract facts, then analyze, then write the recommendation.",
+      fr: "D'abord extraire les faits, puis analyser, puis rédiger la recommandation.",
     },
   },
   {
     id: "tot",
     code: "ToT",
-    name: { ar: "التفكير الشجري", en: "Tree of Thoughts" },
+    name: { en: "Tree of Thoughts", fr: "Arbre de pensées" },
     summary: {
-      ar: "يستكشف عدة مسارات، يقيّمها، ثم يختار الأقوى.",
       en: "Explores several reasoning paths, scores them, then picks the best.",
+      fr: "Explore plusieurs pistes de raisonnement, les note, puis retient la meilleure.",
     },
     when: {
-      ar: "القرارات المعقدة التي لها أكثر من حل معقول.",
       en: "Complex decisions with more than one plausible path.",
+      fr: "Décisions complexes avec plusieurs pistes plausibles.",
     },
     example: {
-      ar: "اقترح 3 مسارات، قيّم كل مسار، ثم اعتمد الأفضل.",
       en: "Propose 3 paths, score each, then commit to the strongest.",
+      fr: "Proposez 3 pistes, notez chacune, puis retenez la plus solide.",
     },
   },
   {
     id: "selfConsistency",
     code: "SC",
-    name: { ar: "الاتساق الذاتي", en: "Self-Consistency" },
+    name: { en: "Self-Consistency", fr: "Auto-cohérence" },
     summary: {
-      ar: "يولّد عدة إجابات ثم يعتمد الأكثر تكراراً أو تماسكاً.",
       en: "Generates several answers and keeps the most consistent one.",
+      fr: "Produit plusieurs réponses et conserve la plus cohérente.",
     },
     when: {
-      ar: "عندما تكون الدقة أهم من سرعة الرد.",
       en: "When reliability matters more than a single fast reply.",
+      fr: "Quand la fiabilité compte plus qu'une réponse unique et rapide.",
     },
     example: {
-      ar: "أجب 5 مرات بشكل مستقل ثم اختر الإجابة الأكثر اتساقاً.",
       en: "Answer independently 5 times, then keep the most consistent result.",
+      fr: "Répondez 5 fois de façon indépendante, puis gardez le résultat le plus cohérent.",
     },
   },
   {
     id: "constraints",
     code: "Guard",
-    name: { ar: "القيود والقواعد", en: "Constraints & Guardrails" },
+    name: { en: "Constraints & Guardrails", fr: "Contraintes et garde-fous" },
     summary: {
-      ar: "يضع حدوداً صريحة لما يجوز وما لا يجوز في الإجابة.",
       en: "Sets explicit rules for what the answer may and may not do.",
+      fr: "Fixe des règles explicites sur ce que la réponse peut ou ne peut pas faire.",
     },
     when: {
-      ar: "أي مهمة تتطلب دقة أو منعاً للاختلاق.",
       en: "Any task that needs accuracy or a ban on invention.",
+      fr: "Toute tâche qui exige de la précision ou interdit l'invention.",
     },
     example: {
-      ar: "أجب فقط من المعلومات التالية. إذا لم تكن متأكداً قل: لا أعلم.",
       en: "Answer only from the given information. If unsure, say you do not know.",
+      fr: "Répondez uniquement à partir des informations fournies. En cas de doute, dites que vous ne savez pas.",
     },
   },
   {
     id: "structured",
     code: "Schema",
-    name: { ar: "الإخراج المنظم", en: "Structured Output" },
+    name: { en: "Structured Output", fr: "Sortie structurée" },
     summary: {
-      ar: "يفرض صيغة ثابتة مثل JSON أو جدول أو قائمة.",
       en: "Forces a fixed shape such as JSON, a table, or a list.",
+      fr: "Impose une forme fixe comme du JSON, un tableau ou une liste.",
     },
     when: {
-      ar: "عندما ستُستخدم النتيجة برمجياً أو للمقارنة.",
       en: "When the result will be parsed, compared, or stored.",
+      fr: "Quand le résultat sera analysé, comparé ou stocké.",
     },
     example: {
-      ar: "أعد النتيجة ككائن JSON بالحقول المحددة فقط.",
       en: "Return a JSON object with only the specified fields.",
+      fr: "Renvoyez un objet JSON avec uniquement les champs demandés.",
     },
   },
   {
     id: "meta",
     code: "Meta",
-    name: { ar: "الأوامر الوصفية", en: "Meta-Prompting" },
+    name: { en: "Meta-Prompting", fr: "Méta-prompt" },
     summary: {
-      ar: "يطلب من النموذج تحسين صياغة الأمر قبل الإجابة.",
       en: "Asks the model to refine the prompt before answering.",
+      fr: "Demande au modèle d'améliorer le prompt avant de répondre.",
     },
     when: {
-      ar: "عندما تكون المهمة غامضة أو تحتاج إعادة صياغة.",
       en: "When the task is vague and needs a sharper formulation.",
+      fr: "Quand la tâche est vague et doit être reformulée.",
     },
     example: {
-      ar: "قبل الإجابة، اقترح أفضل صياغة لهذا السؤال ثم أجب عليه.",
       en: "Before answering, propose a better wording of this question, then answer it.",
+      fr: "Avant de répondre, proposez une meilleure formulation de cette question, puis répondez.",
     },
   },
   {
     id: "rag",
     code: "RAG",
-    name: { ar: "الربط بين الاسترجاع والتوليد", en: "RAG-style Prompting" },
+    name: { en: "RAG-style Prompting", fr: "Prompt ancré sur des sources" },
     summary: {
-      ar: "يضع وثائق أو بيانات داخل الأمر ليعتمد عليها النموذج.",
       en: "Places source documents inside the prompt so the model grounds on them.",
+      fr: "Place des documents sources dans le prompt pour que le modèle s'y appuie.",
     },
     when: {
-      ar: "عندما يجب الاعتماد على مادة خارجية لا على المعرفة العامة.",
       en: "When the answer must follow supplied material, not general knowledge.",
+      fr: "Quand la réponse doit suivre le matériel fourni, pas les connaissances générales.",
     },
     example: {
-      ar: "اعتمد فقط على الوثائق التالية، واذكر عنوان المصدر عند كل ادعاء.",
       en: "Use only the documents below, and cite the source title for each claim.",
+      fr: "Utilisez uniquement les documents ci-dessous, et citez le titre de la source pour chaque affirmation.",
     },
   },
 ];
@@ -187,18 +187,18 @@ export const TECHNIQUE_MAP = Object.fromEntries(
 ) as Record<TechniqueId, Technique>;
 
 export function defaultConstraints(locale: Locale): string[] {
-  if (locale === "en") {
+  if (locale === "fr") {
     return [
-      "Answer only from the information provided in this prompt.",
-      "Do not invent facts, numbers, names, or citations.",
-      "If you are not sure, say: I do not know.",
-      "Separate facts from inferences.",
+      "Répondez uniquement à partir des informations fournies dans ce prompt.",
+      "N'inventez pas de faits, de chiffres, de noms ou de citations.",
+      "Si vous n'êtes pas sûr, dites : je ne sais pas.",
+      "Séparez les faits des inférences.",
     ];
   }
   return [
-    "أجب فقط بناءً على المعلومات الواردة في هذا الأمر.",
-    "لا تختلق معلومات أو أرقاماً أو أسماء أو مصادر.",
-    "إذا لم تكن متأكداً قل: لا أعلم.",
-    "افصل بين الوقائع والاستنتاجات.",
+    "Answer only from the information provided in this prompt.",
+    "Do not invent facts, numbers, names, or citations.",
+    "If you are not sure, say: I do not know.",
+    "Separate facts from inferences.",
   ];
 }
