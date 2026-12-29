@@ -2,7 +2,6 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { useLocale } from "@/components/providers";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -54,7 +53,7 @@ export function LabWorkbench() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="font-heading text-2xl">{t.lab}</h1>
+        <h1 className="font-heading text-3xl font-medium tracking-tight">{t.lab}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t.labIntro}</p>
       </div>
       <Card>
@@ -76,9 +75,9 @@ export function LabWorkbench() {
           <Card key={variant.id}>
             <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle>{variant.name[locale]}</CardTitle>
-              <Badge>
+              <span className="signal-chip" data-tone={variant.score >= 80 ? "good" : variant.score >= 50 ? "mid" : "low"}>
                 {t.score}: {variant.score}
-              </Badge>
+              </span>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
               <pre className="max-h-64 overflow-auto rounded-lg bg-muted/60 p-3 font-mono text-xs leading-6 whitespace-pre-wrap">

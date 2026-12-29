@@ -10,7 +10,7 @@ export function GuideWorkbench() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="font-heading text-2xl">{t.guide}</h1>
+        <h1 className="font-heading text-3xl font-medium tracking-tight">{t.guide}</h1>
         <p className="mt-2 max-w-3xl text-sm leading-7 text-muted-foreground">
           {t.guideIntro}
         </p>

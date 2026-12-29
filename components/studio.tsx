@@ -21,9 +21,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { assemblePrompt } from "@/lib/engine/assemble";
+import { accentForTechniques, TECHNIQUE_ACCENTS } from "@/lib/engine/accents";
 import { kindLabel, recommendTechniques, scorePrompt } from "@/lib/engine/analyze";
 import { optimizeSpec, rewriteTask } from "@/lib/engine/optimize";
 import { SAMPLE_TASKS } from "@/lib/engine/samples";
@@ -117,44 +117,113 @@ export function Studio() {
   }
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)_minmax(0,1fr)]">
-      <Card className="h-fit">
-        <CardHeader>
-          <CardTitle>{t.techniques}</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
+    <div
+      className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,0.95fr)]"
+      style={{ ["--signal" as string]: accentForTechniques(spec.techniques) }}
+    >
+      <div className="order-3 flex min-w-0 flex-col gap-4 xl:order-1">
+        <Card className="relative pt-8">
+          <span className="signal-dock absolute left-1/2 top-0 -translate-x-1/2">
+            <span className="dot" />
+            {t.score}
+          </span>
+          <CardContent className="flex flex-col gap-3 pt-4">
+            <div className="flex items-baseline gap-2">
+              <span className="text-6xl font-normal tracking-tight tabular-nums">
+                {score.total}
+              </span>
+              <span className="text-base font-medium" style={{ color: "var(--signal)" }}>
+                / 100
+              </span>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {t.kind}: {kindLabel(score.kind, locale)}
+            </p>
+            <div className="text-xs text-muted-foreground">{t.checks}</div>
+            {score.checks.map((check) => (
+              <div
+                key={check.id}
+                className="rounded-2xl border border-border bg-[#1b1b21] p-3 text-xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span>{check.label}</span>
+                  <span className={check.passed ? "signal-chip" : "text-muted-foreground"}>
+                    {check.passed ? t.passed : t.missing}
+                  </span>
+                </div>
+                {!check.passed ? (
+                  <p className="mt-1 text-muted-foreground">{check.hint}</p>
+                ) : null}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="order-2 flex min-w-0 flex-col gap-4">
+        <Card className="relative min-h-[420px] pt-8">
+          <span className="signal-dock absolute left-1/2 top-0 -translate-x-1/2">
+            <span className="dot" />
+            {t.assembled}
+          </span>
+          <CardContent className="flex flex-col gap-3 pt-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="signal-chip">{live ? t.liveMode : t.sampleMode}</span>
+              <span className="font-mono text-xs text-muted-foreground">
+                {assembled.length}
+              </span>
+            </div>
+            <pre className="max-h-[420px] overflow-auto rounded-2xl bg-[#0b0b0e] p-4 font-mono text-xs leading-6 whitespace-pre-wrap">
+              {assembled}
+            </pre>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={copyPrompt}>
+                {copied ? t.copied : t.copy}
+              </Button>
+              <Button variant="outline" onClick={() => setSaveOpen(true)}>
+                {t.save}
+              </Button>
+              <Button onClick={run} disabled={running}>
+                {running ? t.running : t.run}
+              </Button>
+            </div>
+            {runError ? <p className="text-sm text-destructive">{runError}</p> : null}
+            {result ? (
+              <div className="rounded-2xl border border-border bg-[#1b1b21] p-3">
+                <div className="mb-2 text-xs text-muted-foreground">
+                  {result.mode === "live" ? t.liveMode : t.sampleMode}
+                  {result.provider ? ` · ${result.provider}` : ""}
+                </div>
+                <pre className="font-mono text-xs leading-6 whitespace-pre-wrap">
+                  {result.text}
+                </pre>
+              </div>
+            ) : null}
+          </CardContent>
+        </Card>
+        <div className="picker-dock w-full min-w-0 justify-start">
           {TECHNIQUES.map((technique) => {
             const enabled = spec.techniques.includes(technique.id);
-            const isRecommended = recommended.includes(technique.id);
             return (
-              <label
+              <button
                 key={technique.id}
-                className="flex items-start justify-between gap-3 rounded-lg border border-border/70 p-2.5"
+                type="button"
+                className="picker-btn"
+                aria-pressed={enabled}
+                style={{ ["--c" as string]: TECHNIQUE_ACCENTS[technique.id] }}
+                onClick={() =>
+                  commit(toggleTechnique(spec, technique.id, !enabled))
+                }
               >
-                <span className="min-w-0">
-                  <span className="flex items-center gap-2">
-                    <span className="font-medium">{technique.name[locale]}</span>
-                    {isRecommended ? (
-                      <Badge variant="secondary">{t.recommended}</Badge>
-                    ) : null}
-                  </span>
-                  <span className="mt-1 block text-xs text-muted-foreground">
-                    {technique.summary[locale]}
-                  </span>
-                </span>
-                <Switch
-                  checked={enabled}
-                  onCheckedChange={(checked) =>
-                    commit(toggleTechnique(spec, technique.id, Boolean(checked)))
-                  }
-                />
-              </label>
+                <span className="dot" />
+                <span className="text-sm font-medium">{technique.code}</span>
+              </button>
             );
           })}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
-      <div className="flex flex-col gap-4">
+      <div className="order-1 flex min-w-0 flex-col gap-4 xl:order-3">
         {!spec.task.trim() ? (
           <Card>
             <CardContent className="pt-4 text-sm text-muted-foreground">
@@ -471,71 +540,6 @@ export function Studio() {
                 {t.applyRecommended}
               </Button>
             </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="flex flex-col gap-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>{t.score}</CardTitle>
-            <div className="text-2xl font-semibold text-primary">{score.total}</div>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            <div className="text-xs text-muted-foreground">{t.checks}</div>
-            {score.checks.map((check) => (
-              <div
-                key={check.id}
-                className="rounded-lg border border-border/70 p-2 text-xs"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span>{check.label}</span>
-                  <Badge variant={check.passed ? "secondary" : "outline"}>
-                    {check.passed ? t.passed : t.missing}
-                  </Badge>
-                </div>
-                {!check.passed ? (
-                  <p className="mt-1 text-muted-foreground">{check.hint}</p>
-                ) : null}
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-2">
-            <CardTitle>{t.assembled}</CardTitle>
-            <Badge variant={live ? "default" : "secondary"}>
-              {live ? t.liveMode : t.sampleMode}
-            </Badge>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <pre className="max-h-[420px] overflow-auto rounded-lg bg-muted/60 p-3 font-mono text-xs leading-6 whitespace-pre-wrap">
-              {assembled}
-            </pre>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={copyPrompt}>
-                {copied ? t.copied : t.copy}
-              </Button>
-              <Button variant="outline" onClick={() => setSaveOpen(true)}>
-                {t.save}
-              </Button>
-              <Button onClick={run} disabled={running}>
-                {running ? t.running : t.run}
-              </Button>
-            </div>
-            {runError ? <p className="text-sm text-destructive">{runError}</p> : null}
-            {result ? (
-              <div className="rounded-lg border p-3">
-                <div className="mb-2 text-xs text-muted-foreground">
-                  {result.mode === "live" ? t.liveMode : t.sampleMode}
-                  {result.provider ? ` · ${result.provider}` : ""}
-                </div>
-                <pre className="font-mono text-xs leading-6 whitespace-pre-wrap">
-                  {result.text}
-                </pre>
-              </div>
-            ) : null}
           </CardContent>
         </Card>
       </div>

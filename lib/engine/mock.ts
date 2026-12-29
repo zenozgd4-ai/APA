@@ -76,7 +76,7 @@ export function mockRun(spec: PromptSpec, assembled: string): string {
     lines.push(locale === "ar" ? "### الاتساق" : "### Consistency");
     lines.push(
       locale === "ar"
-        ? `شُغّلت ${spec.consistencyRuns} محاولات تجريبية. الاتفاق العينة: ${spec.consistencyRuns - 1}/${spec.consistencyRuns}.`
+        ? `شُغّلت ${spec.consistencyRuns} محاولات تجريبية. اتفاق العينة: ${spec.consistencyRuns - 1}/${spec.consistencyRuns}.`
         : `${spec.consistencyRuns} sample attempts were compared. Sample agreement: ${spec.consistencyRuns - 1}/${spec.consistencyRuns}.`,
     );
   }

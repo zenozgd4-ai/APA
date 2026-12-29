@@ -61,7 +61,7 @@ export function LibraryWorkbench() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-heading text-2xl">{t.library}</h1>
+          <h1 className="font-heading text-3xl font-medium tracking-tight">{t.library}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t.toolsNote}</p>
         </div>
         <div className="flex gap-2">
@@ -78,7 +78,7 @@ export function LibraryWorkbench() {
                 if (file) void importLibrary(file);
               }}
             />
-            <span className="inline-flex h-8 cursor-pointer items-center rounded-lg border border-border px-2.5 text-sm">
+            <span className="inline-flex h-10 cursor-pointer items-center rounded-full border border-border px-4 text-sm">
               {t.importJson}
             </span>
           </label>

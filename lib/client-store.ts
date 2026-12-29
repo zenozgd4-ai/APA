@@ -4,11 +4,14 @@ import { loadLibrary, saveLibrary, type SavedPrompt } from "./library";
 
 const listeners = new Set<() => void>();
 
+const SERVER_DRAFT = emptySpec("ar");
+const SERVER_LIBRARY: SavedPrompt[] = [];
+
 let localeCache: Locale = "ar";
 let draftRaw: string | null = null;
-let draftCache: PromptSpec = emptySpec("ar");
+let draftCache: PromptSpec = SERVER_DRAFT;
 let libraryRaw: string | null = null;
-let libraryCache: SavedPrompt[] = [];
+let libraryCache: SavedPrompt[] = SERVER_LIBRARY;
 
 function emit() {
   listeners.forEach((listener) => listener());
@@ -58,7 +61,7 @@ export function getDraftSnapshot(locale: Locale): PromptSpec {
 }
 
 export function getServerDraft(): PromptSpec {
-  return emptySpec("ar");
+  return SERVER_DRAFT;
 }
 
 export function writeDraft(spec: PromptSpec) {
@@ -78,7 +81,7 @@ export function getLibrarySnapshot(): SavedPrompt[] {
 }
 
 export function getServerLibrary(): SavedPrompt[] {
-  return [];
+  return SERVER_LIBRARY;
 }
 
 export function writeLibrary(items: SavedPrompt[]) {
