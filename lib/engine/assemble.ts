@@ -112,8 +112,8 @@ export function assembleSections(spec: PromptSpec): PromptSection[] {
           "\n\n" +
           tx(
             locale,
-            "These examples only show the form. Never reuse their names, numbers, dates or amounts. If the task does not give a piece of information, mark it as missing in its place, in the requested format.",
-            "Ces exemples montrent seulement la forme. Ne reprenez jamais leurs noms, numéros, dates ou montants. Si la tâche ne donne pas une information, marquez-la comme manquante à sa place, dans le format demandé.",
+            "These examples only show the form: their names, numbers, dates and amounts are made up. Never reuse them. If the task does not give a piece of information, write in its place that it is to be filled in, for example [phone], or leave the field empty if the format requires it.",
+            "Ces exemples montrent seulement la forme : leurs noms, numéros, dates et montants sont fictifs. Ne les reprenez jamais. Si la tâche ne donne pas une information, écrivez à sa place qu'elle est à compléter, par exemple [téléphone], ou laissez le champ vide si le format l'exige.",
           );
     add("fewShot", ["fewShot"],section(tx(locale, "Pattern examples", "Exemples de forme"), body));
   }
@@ -235,12 +235,15 @@ function hasFigures(spec: PromptSpec): boolean {
   return (spec.task.match(/\d+/g)?.length ?? 0) >= 2;
 }
 
-/** Rounding a unit price before multiplying it is enough to miss the right total. */
+/**
+ * Rounding a unit price before multiplying it is enough to miss the right total, and models
+ * asked for exact values switched to fractions, which they added up wrongly.
+ */
 function exactFigures(locale: Locale): string {
   return tx(
     locale,
-    "For a calculation, write each operation with its exact values. Never round before the final result, even if a rule asks for a set number of decimals.",
-    "Pour un calcul, écrivez chaque opération avec ses valeurs exactes. N'arrondissez jamais avant le résultat final, même si une règle demande un nombre de décimales.",
+    "For a calculation, write one operation per line, in decimal numbers, with at least four decimals where needed. Round only the final result, even if a rule asks for a set number of decimals.",
+    "Pour un calcul, écrivez une opération par ligne, en nombres décimaux, avec au moins quatre décimales s'il le faut. N'arrondissez que le résultat final, même si une règle demande un nombre de décimales.",
   );
 }
 
