@@ -40,6 +40,11 @@ const KNOWLEDGE_ROLE: Record<Locale, string> = {
   fr: "Vous êtes documentaliste. Vous donnez la réponse exacte et signalez ce dont vous n'êtes pas sûr.",
 };
 
+/** Every role the engine writes, in both languages. */
+export function engineRoles(): Record<Locale, string>[] {
+  return [...Object.values(ROLE_BY_KIND), KNOWLEDGE_ROLE];
+}
+
 export function suggestedRole(spec: PromptSpec): string {
   const kind = detectTaskKind(spec.task);
   const roles = kind === "factual" && !needsSource(spec) ? KNOWLEDGE_ROLE : ROLE_BY_KIND[kind];
@@ -79,11 +84,12 @@ export function optimizeSpec(current: PromptSpec): PromptSpec {
   const spec = withoutLeftovers(current, kind);
   const techniques = Array.from(
     new Set([...spec.techniques, ...recommendTechniques(spec)]),
-  );
+  ).filter((id) => id !== "chaining"); // Earlier versions fitted it to every analysis.
   const defaults = defaultConstraints(spec.locale);
+  const retired = Object.values(RETIRED_RULES);
   const constraints =
     spec.constraints.filter((rule) => rule.trim()).length >= 2
-      ? spec.constraints.map((rule) => (RETIRED_RULES.includes(rule.trim()) ? defaults[0] : rule))
+      ? spec.constraints.map((rule) => (retired.includes(rule.trim()) ? defaults[0] : rule))
       : defaults;
 
   let outputFormat = spec.outputFormat;
@@ -101,11 +107,27 @@ export function optimizeSpec(current: PromptSpec): PromptSpec {
   };
 }
 
+/** The sentence the Optimize button adds to a task. */
+const CRITERION: Record<Locale, string> = {
+  en: "Success criteria: the answer is complete, checkable, and limited to the requested scope.",
+  fr: "Critère de réussite : la réponse est complète, vérifiable et limitée au périmètre demandé.",
+};
+
+/** The task as the user wrote it. The engine must not credit them with its own sentence. */
+export function ownTask(task: string): string {
+  return Object.values(CRITERION)
+    .reduce((text, sentence) => text.replaceAll(sentence, ""), task)
+    .trim();
+}
+
+export function translateCriterion(task: string, locale: Locale): string {
+  return Object.values(CRITERION).reduce(
+    (text, sentence) => text.replaceAll(sentence, CRITERION[locale]),
+    task,
+  );
+}
+
 export function rewriteTask(spec: PromptSpec): string {
-  const task = spec.task.trim();
-  if (!task) return task;
-  if (spec.locale === "fr") {
-    return `${task}\n\nCritère de réussite : la réponse est complète, vérifiable et limitée au périmètre demandé.`;
-  }
-  return `${task}\n\nSuccess criteria: the answer is complete, checkable, and limited to the requested scope.`;
+  const task = ownTask(spec.task);
+  return task ? `${task}\n\n${CRITERION[spec.locale]}` : task;
 }

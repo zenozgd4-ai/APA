@@ -70,8 +70,8 @@ export const TECHNIQUES: Technique[] = [
       fr: "Découpe une tâche difficile en prompts successifs, chacun alimentant le suivant.",
     },
     when: {
-      en: "Long or analytical jobs that fail as a single shot.",
-      fr: "Tâches longues ou analytiques qui échouent en une seule passe.",
+      en: "When this prompt is one step of a chain. The Chains page adds it for you.",
+      fr: "Quand ce prompt est une étape d'une chaîne. La page Chaînes l'ajoute pour vous.",
     },
     example: {
       en: "First extract facts, then analyze, then write the recommendation.",
@@ -187,10 +187,10 @@ export const TECHNIQUE_MAP = Object.fromEntries(
 ) as Record<TechniqueId, Technique>;
 
 /** Older default rules that made models refuse plain questions. Saved prompts may still hold them. */
-export const RETIRED_RULES = [
-  "Répondez uniquement à partir des informations fournies dans ce prompt.",
-  "Answer only from the information provided in this prompt.",
-];
+export const RETIRED_RULES: Record<Locale, string> = {
+  en: "Answer only from the information provided in this prompt.",
+  fr: "Répondez uniquement à partir des informations fournies dans ce prompt.",
+};
 
 export function defaultConstraints(locale: Locale): string[] {
   if (locale === "fr") {

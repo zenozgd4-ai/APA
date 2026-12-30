@@ -1,4 +1,5 @@
 import { detectTaskKind, namesSource } from "./detect";
+import { hasPassage } from "./sources";
 import { TECHNIQUES } from "./techniques";
 import type { Locale, PromptSpec, TaskKind, TechniqueId } from "./types";
 
@@ -7,7 +8,7 @@ export { detectTaskKind };
 /** The parts each kind of task calls for, on top of the three every prompt gets. */
 export const PARTS_BY_KIND: Record<TaskKind, TechniqueId[]> = {
   reasoning: ["cot"],
-  analysis: ["cot", "chaining"],
+  analysis: ["cot"],
   extraction: ["fewShot"],
   classification: ["fewShot"],
   writing: ["fewShot", "meta"],
@@ -17,12 +18,21 @@ export const PARTS_BY_KIND: Record<TaskKind, TechniqueId[]> = {
 
 /** General knowledge needs no source: asking for one made models refuse to answer. */
 export function needsSource(spec: PromptSpec): boolean {
-  return spec.documents.some((doc) => doc.body.trim()) || namesSource(spec.task);
+  return attachedSources(spec) || namesSource(spec.task);
+}
+
+/** A list of sites counts only while its part is fitted: once taken off, nothing is missing. */
+function attachedSources(spec: PromptSpec): boolean {
+  return spec.documents.some(
+    (doc) =>
+      hasPassage(doc.body) || (spec.techniques.includes("rag") && doc.body.trim().length > 0),
+  );
 }
 
 /**
  * Several paths and repeated attempts are never advised on their own: they made answers about
- * twice as long, and no better. They stay available by hand.
+ * twice as long, and no better. Chaining tells the model to do one step only, so it belongs to the
+ * Chains page, which adds it to each step. All three stay available by hand.
  */
 export function recommendTechniques(spec: PromptSpec): TechniqueId[] {
   const kind = detectTaskKind(spec.task);
@@ -33,11 +43,8 @@ export function recommendTechniques(spec: PromptSpec): TechniqueId[] {
     ...PARTS_BY_KIND[kind],
   ]);
 
-  if (spec.documents.some((doc) => doc.body.trim())) recommended.add("rag");
+  if (attachedSources(spec)) recommended.add("rag");
   else if (!needsSource(spec)) recommended.delete("rag");
-  if (spec.task.trim().length > 280) {
-    recommended.add("chaining");
-  }
   if (spec.examples.some((example) => example.input.trim() && example.output.trim())) {
     recommended.add("fewShot");
   }

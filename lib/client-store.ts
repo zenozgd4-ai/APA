@@ -1,5 +1,5 @@
 import { defaultChain } from "./engine/chain";
-import { localizeSampleSpec } from "./engine/samples";
+import { localizeSpec } from "./engine/localize";
 import { emptySpec } from "./engine/spec";
 import type { ChainStep, Locale, PromptSpec } from "./engine/types";
 import { loadLibrary, saveLibrary, type SavedPrompt } from "./library";
@@ -54,14 +54,7 @@ export function writeLocale(locale: Locale) {
       const parsed = JSON.parse(raw) as PromptSpec;
       const next =
         parsed.locale === "en" || parsed.locale === "fr"
-          ? parsed.locale === locale
-            ? { ...parsed, locale }
-            : (localizeSampleSpec(parsed, locale) ?? {
-                ...parsed,
-                locale,
-                constraints: emptySpec(locale).constraints,
-                jsonSchema: emptySpec(locale).jsonSchema,
-              })
+          ? localizeSpec(parsed, locale)
           : emptySpec(locale);
       const serialized = JSON.stringify(next);
       window.localStorage.setItem("apa.studio.draft", serialized);
@@ -94,15 +87,7 @@ export function getDraftSnapshot(locale: Locale): PromptSpec {
       draftCache = emptySpec(locale);
       return draftCache;
     }
-    const defaults = emptySpec(locale);
-    draftCache = {
-      ...parsed,
-      locale,
-      constraints:
-        parsed.locale === locale ? parsed.constraints : defaults.constraints,
-      jsonSchema:
-        parsed.locale === locale ? parsed.jsonSchema : defaults.jsonSchema,
-    };
+    draftCache = localizeSpec(parsed, locale);
   } catch {
     draftCache = emptySpec(locale);
   }

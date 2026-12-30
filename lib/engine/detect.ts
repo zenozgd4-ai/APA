@@ -114,6 +114,8 @@ const SIGNALS: Signal[] = [
 
   // Analysis: weighing things up, or deciding.
   ["analysis", 5, /\bavantages?\b.*\binconvenients?\b|\b(?:pour|pours) et (?:le |les )?contre\b|\bpros and cons\b|\badvantages\b.*\bdisadvantages\b|\bswot\b|\b(?:etudes?|analyses?) de (?:marche|la concurrence)\b|\bmarket (?:research|study|analysis)\b/],
+  // "Write a market study" asks for the study, not for a text about one.
+  ["analysis", 3, /^\W*\w+(?:[- ](?:moi|me|nous|us))?\s+(?:une?\s+|l'|la\s+|an?\s+|the\s+)(?:\w+\s+){0,2}(?:(?:etudes?|analyses?) de (?:marche|la concurrence)|market (?:research|study|analysis)|swot)\b/],
   ["analysis", 4, /\b(?:dois-je|devrais-je|devrions-nous|vaut-il mieux|vaut mieux|je devrais|should (?:i|we)|is it worth|vaut(?:-il)? le coup|is .{2,40} better than)\b|(?:^|[.?!:,]\s*)faut-il\b/],
   ["analysis", 3, /\b(?:une?|an?|l'|the)\s*(?:analy[sz]e|analysis|audit|comparaison|comparison|evaluation|diagnostic|benchmark|comparatif)\b/],
   ["analysis", 3, /\bstrateg(?:ie|y|ique|ic|ies)\b|\btrade-?offs?\b|\b(?:business (?:plan|model)|plan (?:d'action|marketing))\b|\b(?:points? (?:forts?|faibles?)|strengths|weaknesses)\b/],

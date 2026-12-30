@@ -1,7 +1,8 @@
 import type { PartId } from "./accents";
 import { detectTaskKind, recommendTechniques } from "./analyze";
-import { suggestedRole } from "./optimize";
+import { ownTask, suggestedRole } from "./optimize";
 import { roleClashes } from "./role";
+import { onlyLinks } from "./sources";
 import { createId } from "./spec";
 import { TECHNIQUES, TECHNIQUE_MAP, defaultConstraints } from "./techniques";
 import { tx } from "./text";
@@ -76,11 +77,11 @@ function rules(spec: PromptSpec): string[] {
 export function isFilled(spec: PromptSpec, id: PartId): boolean {
   switch (id) {
     case "task":
-      return spec.task.trim().length >= 12;
+      return ownTask(spec.task).length >= 12;
     case "role":
       return spec.role.trim().length >= 8;
     case "rag":
-      return spec.documents.some((doc) => doc.body.trim().length > 20);
+      return spec.documents.some((doc) => doc.body.trim().length > 20 && !onlyLinks(doc.body));
     case "fewShot":
       return spec.examples.some((example) => example.input.trim() && example.output.trim());
     case "constraints":
@@ -163,7 +164,7 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
   const kind = detectTaskKind(spec.task);
   const states = partStates(spec);
   const needed = recommendTechniques(spec);
-  const task = spec.task.trim();
+  const task = ownTask(spec.task);
   const words = task.split(/\s+/).filter(Boolean);
   const tokens = Math.ceil(assembled.trim().length / 4);
 
@@ -228,15 +229,16 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
         id: "detail",
         gauge: "clarity",
         label: say("The task gives details", "La tâche donne des détails"),
-        passed: words.length >= 12 || /\d/.test(task),
+        // A question with one answer is complete as it is.
+        passed: kind === "factual" || words.length >= 12 || /\d/.test(task),
         weight: 25,
         repair: "detail",
       },
       () => ({
         title: say("Add details to the task", "Préciser la tâche"),
         hint: say(
-          "Say who it is for, the scope, or the numbers to use.",
-          "Indiquez pour qui, le périmètre ou les chiffres à utiliser.",
+          "Say who it is for, the scope, and what the answer must contain.",
+          "Dites pour qui, sur quel périmètre, et ce que la réponse doit contenir.",
         ),
         action: say("Edit the task", "Modifier la tâche"),
         focus: "task",
@@ -288,6 +290,17 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
   }
 
   /* ---------- Assembly: are the right parts fitted, with something inside? ---------- */
+  const linksOnly =
+    states.rag === "empty" && spec.documents.some((doc) => onlyLinks(doc.body));
+  const linksRepair = {
+    title: say("The sources are only links", "Les sources ne sont que des liens"),
+    hint: say(
+      "The model cannot open them. Paste the passages or figures the answer needs.",
+      "Le modèle ne peut pas les ouvrir. Collez les passages ou les chiffres utiles à la réponse.",
+    ),
+    action: say("Paste a passage", "Coller un passage"),
+    focus: "field-rag",
+  };
   for (const { id } of TECHNIQUES) {
     const state = states[id];
     const required = needed.includes(id);
@@ -303,32 +316,56 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
         repair: required ? `part:${id}` : `spare:${id}`,
       },
       () =>
-        required
-          ? {
-              title:
-                state === "empty"
-                  ? say(`Fill the part: ${name}`, `Remplir la pièce : ${name}`)
-                  : say(`Fit the part: ${name}`, `Monter la pièce : ${name}`),
-              hint:
-                state === "empty"
-                  ? say(
-                      "It is fitted but has nothing inside, so it does not work.",
-                      "Elle est montée mais ne contient rien, donc elle ne fonctionne pas.",
-                    )
-                  : TECHNIQUE_MAP[id].summary[locale],
-              action:
-                state === "empty" ? say("Fill it", "La remplir") : say("Fit it", "La monter"),
-              ...fitPart(spec, id),
-            }
-          : {
-              title: say(`Empty part: ${name}`, `Pièce vide : ${name}`),
-              hint: say(
-                "This task does not need it. Take it off, or fill it in its settings.",
-                "Cette tâche n'en a pas besoin. Retirez-la, ou remplissez-la dans ses réglages.",
-              ),
-              action: say("Take it off", "La retirer"),
-              patch: { techniques: spec.techniques.filter((item) => item !== id) },
-            },
+        id === "rag" && linksOnly
+          ? linksRepair
+          : required
+            ? {
+                title:
+                  state === "empty"
+                    ? say(`Fill the part: ${name}`, `Remplir la pièce : ${name}`)
+                    : say(`Fit the part: ${name}`, `Monter la pièce : ${name}`),
+                hint:
+                  state === "empty"
+                    ? say(
+                        "It is fitted but has nothing inside, so it does not work.",
+                        "Elle est montée mais ne contient rien, donc elle ne fonctionne pas.",
+                      )
+                    : TECHNIQUE_MAP[id].summary[locale],
+                action:
+                  state === "empty" ? say("Fill it", "La remplir") : say("Fit it", "La monter"),
+                ...fitPart(spec, id),
+              }
+            : {
+                title: say(`Empty part: ${name}`, `Pièce vide : ${name}`),
+                hint: say(
+                  "This task does not need it. Take it off, or fill it in its settings.",
+                  "Cette tâche n'en a pas besoin. Retirez-la, ou remplissez-la dans ses réglages.",
+                ),
+                action: say("Take it off", "La retirer"),
+                patch: { techniques: spec.techniques.filter((item) => item !== id) },
+              },
+    );
+  }
+
+  if (spec.techniques.includes("chaining")) {
+    inspect(
+      {
+        id: "whole",
+        gauge: "assembly",
+        label: say("The whole task is asked for", "La tâche est demandée en entier"),
+        passed: false,
+        weight: 20,
+        repair: "whole",
+      },
+      () => ({
+        title: say("Only one step is asked for", "Une seule étape est demandée"),
+        hint: say(
+          "Chaining tells the model not to finish the task. Keep it only if you paste this prompt into a chain.",
+          "Le chaînage dit au modèle de ne pas finir la tâche. Gardez-le seulement si vous collez ce prompt dans une chaîne.",
+        ),
+        action: say("Take it off", "Le retirer"),
+        patch: { techniques: spec.techniques.filter((id) => id !== "chaining") },
+      }),
     );
   }
 

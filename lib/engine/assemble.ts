@@ -1,4 +1,5 @@
-import { detectTaskKind } from "./detect";
+import { detectTaskKind, namesSource } from "./detect";
+import { onlyLinks } from "./sources";
 import { TECHNIQUE_MAP } from "./techniques";
 import { tx } from "./text";
 import type { PartId } from "./accents";
@@ -64,32 +65,47 @@ export function assembleSections(spec: PromptSpec): PromptSection[] {
   );
 
   if (enabled.has("rag")) {
-    const docs = spec.documents.filter((doc) => doc.body.trim());
-    const body =
-      docs.length === 0
-        ? tx(
+    const attached = spec.documents.filter((doc) => doc.body.trim());
+    const docs = attached.filter((doc) => !onlyLinks(doc.body));
+    const sites = attached.filter((doc) => onlyLinks(doc.body));
+    if (docs.length > 0) {
+      const body = docs
+        .map(
+          (doc, index) =>
+            `### ${tx(locale, "Source", "Source")} ${index + 1}: ${doc.title.trim() || tx(locale, "Untitled", "Sans titre")}\n${doc.body.trim()}`,
+        )
+        .join("\n\n");
+      add("rag", ["rag"],
+        section(
+          tx(locale, "Retrieved sources", "Sources récupérées"),
+          `${body}\n\n${tx(
+            locale,
+            "Rely on these sources first. Cite the source number for every material claim. If a fact is not in the sources, say so.",
+            "Appuyez-vous d'abord sur ces sources. Citez le numéro de source pour chaque affirmation importante. Si un fait n'y figure pas, dites-le.",
+          )}`,
+        ),
+      );
+    }
+    if (sites.length > 0) {
+      add("sites", ["rag"],
+        section(
+          tx(locale, "Sites for checking", "Sites pour vérifier"),
+          `${sites.map((doc) => doc.body.trim()).join("\n\n")}\n\n${siteInstructions(spec)}`,
+        ),
+      );
+    }
+    if (attached.length === 0) {
+      add("rag", ["rag"],
+        section(
+          tx(locale, "Retrieved sources", "Sources récupérées"),
+          tx(
             locale,
             "No document is attached. If the task contains the text to use, rely on it. Otherwise, say which document is missing.",
             "Aucun document n'est joint. Si la tâche contient le texte à utiliser, appuyez-vous dessus. Sinon, dites quel document il manque.",
-          )
-        : docs
-            .map(
-              (doc, index) =>
-                `### ${tx(locale, "Source", "Source")} ${index + 1}: ${doc.title.trim() || tx(locale, "Untitled", "Sans titre")}\n${doc.body.trim()}`,
-            )
-            .join("\n\n");
-    add("rag", ["rag"],
-      section(
-        tx(locale, "Retrieved sources", "Sources récupérées"),
-        docs.length === 0
-          ? body
-          : `${body}\n\n${tx(
-              locale,
-              "Rely on these sources first. Cite the source number for every material claim. If a fact is not in the sources, say so.",
-              "Appuyez-vous d'abord sur ces sources. Citez le numéro de source pour chaque affirmation importante. Si un fait n'y figure pas, dites-le.",
-            )}`,
-      ),
-    );
+          ),
+        ),
+      );
+    }
   }
 
   if (enabled.has("fewShot")) {
@@ -194,6 +210,26 @@ export function assembleSections(spec: PromptSpec): PromptSection[] {
   );
 
   return blocks;
+}
+
+/**
+ * Taken for documents, bare addresses made models answer "I do not know": there was nothing in
+ * them to read. They serve to check an answer instead, unless the task is about their content.
+ */
+function siteInstructions(spec: PromptSpec): string {
+  const { locale } = spec;
+  if (namesSource(spec.task)) {
+    return tx(
+      locale,
+      "No passage from these sites is quoted here. If you cannot open them, do not guess what they say: name the passage that is missing.",
+      "Aucun passage de ces sites n'est cité ici. Si vous ne pouvez pas les ouvrir, ne devinez pas leur contenu : dites quel passage il manque.",
+    );
+  }
+  return tx(
+    locale,
+    'No passage from these sites is quoted here, so they are not provided documents. If you cannot open them, answer from your own knowledge, write "to be checked" after each figure or recent fact, and say which of these sites to check it on.',
+    "Aucun passage de ces sites n'est cité ici : ce ne sont donc pas des documents fournis. Si vous ne pouvez pas les ouvrir, répondez avec vos connaissances, écrivez « à vérifier » après chaque chiffre ou fait récent, et dites sur lequel de ces sites le contrôler.",
+  );
 }
 
 /**
