@@ -1,18 +1,26 @@
+import { defaultChain } from "./engine/chain";
 import { localizeSampleSpec } from "./engine/samples";
 import { emptySpec } from "./engine/spec";
-import type { Locale, PromptSpec } from "./engine/types";
+import type { ChainStep, Locale, PromptSpec } from "./engine/types";
 import { loadLibrary, saveLibrary, type SavedPrompt } from "./library";
 
 const listeners = new Set<() => void>();
 
 const SERVER_DRAFT = emptySpec("en");
 const SERVER_LIBRARY: SavedPrompt[] = [];
+const SERVER_CHAIN = defaultChain("en");
+const CHAIN_KEY = "apa.chain.v1";
+
+type SavedChains = Partial<Record<Locale, ChainStep[]>>;
 
 let localeCache: Locale = "en";
 let draftRaw: string | null = null;
 let draftCache: PromptSpec = SERVER_DRAFT;
 let libraryRaw: string | null = null;
 let libraryCache: SavedPrompt[] = SERVER_LIBRARY;
+let chainRaw: string | null = null;
+let chainLocale: Locale | null = null;
+let chainCache: ChainStep[] = SERVER_CHAIN;
 
 function emit() {
   listeners.forEach((listener) => listener());
@@ -129,5 +137,52 @@ export function writeLibrary(items: SavedPrompt[]) {
   saveLibrary(items);
   libraryRaw = window.localStorage.getItem("apa.library.v1");
   libraryCache = items;
+  emit();
+}
+
+function isChainStep(value: unknown): value is ChainStep {
+  const step = value as ChainStep | null;
+  return (
+    typeof step?.id === "string" &&
+    typeof step.title === "string" &&
+    typeof step.instruction === "string"
+  );
+}
+
+function readChains(raw: string | null): SavedChains {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as SavedChains | null;
+    const saved: SavedChains = {};
+    for (const locale of ["en", "fr"] as const) {
+      const steps: unknown = parsed?.[locale];
+      if (Array.isArray(steps) && steps.every(isChainStep)) saved[locale] = steps;
+    }
+    return saved;
+  } catch {
+    return {};
+  }
+}
+
+/** The steps saved in this language, or the three starting ones. */
+export function getChainSnapshot(locale: Locale): ChainStep[] {
+  const raw = window.localStorage.getItem(CHAIN_KEY);
+  if (raw === chainRaw && locale === chainLocale) return chainCache;
+  chainRaw = raw;
+  chainLocale = locale;
+  chainCache = readChains(raw)[locale] ?? defaultChain(locale);
+  return chainCache;
+}
+
+export function getServerChain(): ChainStep[] {
+  return SERVER_CHAIN;
+}
+
+/** Saves the steps of one language; null goes back to the starting ones. */
+export function writeChain(locale: Locale, steps: ChainStep[] | null) {
+  const saved = readChains(window.localStorage.getItem(CHAIN_KEY));
+  if (steps) saved[locale] = steps;
+  else delete saved[locale];
+  window.localStorage.setItem(CHAIN_KEY, JSON.stringify(saved));
   emit();
 }

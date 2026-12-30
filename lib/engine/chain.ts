@@ -95,3 +95,10 @@ export function assembleChain(
     };
   });
 }
+
+const PREVIOUS_OUTPUT = "<<<PREVIOUS_OUTPUT>>>";
+
+export function fillPreviousOutput(prompt: string, output: string): string {
+  // A function, because "$&" and "$$" in a plain replacement string are rewritten.
+  return prompt.replace(PREVIOUS_OUTPUT, () => output);
+}

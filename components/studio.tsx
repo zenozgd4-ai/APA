@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { CopyButton } from "@/components/copy-button";
 import { EngineView } from "@/components/engine-view";
 import { Instruments } from "@/components/instruments";
 import { PartsTray } from "@/components/parts-tray";
 import { useLocale } from "@/components/providers";
 import { Repairs } from "@/components/repairs";
+import { RunOutput } from "@/components/run-output";
 import { TechniqueSettings } from "@/components/technique-settings";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,6 +38,7 @@ import {
 } from "@/lib/client-store";
 import { loadLibrary, upsertPrompt } from "@/lib/library";
 import { partPaint } from "@/lib/machine/parts";
+import { requestRun, runErrorText } from "@/lib/run";
 
 export function Studio() {
   const { locale, t } = useLocale();
@@ -48,7 +51,6 @@ export function Studio() {
   const [hovered, setHovered] = useState<PartId | null>(null);
   const [pinned, setPinned] = useState<PartId | null>(null);
   const active = hovered ?? pinned;
-  const [copied, setCopied] = useState(false);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState("");
   const [result, setResult] = useState<RunResult | null>(null);
@@ -85,12 +87,6 @@ export function Studio() {
     }, 50);
   }
 
-  async function copyPrompt() {
-    await navigator.clipboard.writeText(assembled);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1500);
-  }
-
   async function run() {
     if (!spec.task.trim()) {
       setRunError(t.noTask);
@@ -100,16 +96,9 @@ export function Studio() {
     setRunning(true);
     setRunError("");
     try {
-      const response = await fetch("/api/run", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ spec, prompt: assembled }),
-      });
-      if (!response.ok) throw new Error("run failed");
-      const data = (await response.json()) as RunResult;
-      setResult(data);
-    } catch {
-      setRunError(t.runError);
+      setResult(await requestRun(spec, assembled));
+    } catch (cause) {
+      setRunError(runErrorText(cause, t));
     } finally {
       setRunning(false);
     }
@@ -238,9 +227,7 @@ export function Studio() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={copyPrompt}>
-                {copied ? t.copied : t.copy}
-              </Button>
+              <CopyButton text={assembled} />
               <Button variant="outline" onClick={() => setSaveOpen(true)}>
                 {t.save}
               </Button>
@@ -256,18 +243,7 @@ export function Studio() {
           ) : null}
 
           {result ? (
-            <div className="grid gap-2">
-              <div className="flex items-baseline justify-between gap-3">
-                <h3 className="font-semibold">{t.result}</h3>
-                <span className="text-sm text-muted-foreground">
-                  {result.mode === "live" ? t.liveMode : t.sampleMode}
-                  {result.provider ? ` (${result.provider})` : ""}
-                </span>
-              </div>
-              <div className="output max-h-96 overflow-auto" tabIndex={0}>
-                {result.text}
-              </div>
-            </div>
+            <RunOutput result={result} className="max-h-96 overflow-auto" />
           ) : (
             <p className="text-sm text-muted-foreground">{live ? t.liveMode : t.sampleMode}</p>
           )}

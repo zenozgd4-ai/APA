@@ -1,6 +1,6 @@
 import { assemblePrompt } from "@/lib/engine/assemble";
 import type { PromptSpec } from "@/lib/engine/types";
-import { runPrompt } from "@/lib/models";
+import { ProviderError, runPrompt } from "@/lib/models";
 import { rateLimit, readJsonBody, refuseCrossSite } from "@/lib/request-guard";
 
 export async function POST(request: Request) {
@@ -17,11 +17,14 @@ export async function POST(request: Request) {
         ? body.prompt
         : assemblePrompt(body.spec);
     if (assembled.length > 16_000) {
-      return Response.json({ error: "prompt too long" }, { status: 400 });
+      return Response.json({ error: "prompt too long" }, { status: 413 });
     }
     const result = await runPrompt(body.spec, assembled);
     return Response.json(result);
-  } catch {
+  } catch (cause) {
+    if (cause instanceof ProviderError) {
+      return Response.json({ error: "model did not answer" }, { status: 502 });
+    }
     return Response.json({ error: "run failed" }, { status: 400 });
   }
 }

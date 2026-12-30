@@ -387,6 +387,19 @@
     overflow-wrap: anywhere;
   }
 
+  .result-tag {
+    border: 1.4px solid var(--ink);
+    border-radius: 999px;
+    background: var(--brass);
+    color: var(--ink);
+    padding: 0.125rem 0.625rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .result-tag[data-live="true"] {
+    background: color-mix(in oklab, var(--teal), var(--sheet) 45%);
+  }
+
   .swatch {
     width: 12px;
     height: 12px;

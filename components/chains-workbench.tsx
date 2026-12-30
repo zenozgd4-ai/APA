@@ -1,73 +1,123 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { CopyButton } from "@/components/copy-button";
 import { PageHeading } from "@/components/page-heading";
 import { useLocale } from "@/components/providers";
+import { RunOutput } from "@/components/run-output";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { assembleChain, defaultChain } from "@/lib/engine/chain";
+import { assembleChain, defaultChain, fillPreviousOutput } from "@/lib/engine/chain";
 import { createId } from "@/lib/engine/spec";
 import type { ChainStep, RunResult } from "@/lib/engine/types";
 import {
+  getChainSnapshot,
   getDraftSnapshot,
+  getServerChain,
   getServerDraft,
   subscribeClientStore,
+  writeChain,
   writeDraft,
 } from "@/lib/client-store";
+import { requestRun, runErrorText } from "@/lib/run";
 
+/** Each language has its own steps, so switching starts the page afresh. */
 export function ChainsWorkbench() {
+  const { locale } = useLocale();
+  return <Chain key={locale} />;
+}
+
+type Running = { index: number; all: boolean };
+
+function Chain() {
   const { locale, t } = useLocale();
   const spec = useSyncExternalStore(
     subscribeClientStore,
     () => getDraftSnapshot(locale),
     getServerDraft,
   );
-  const [steps, setSteps] = useState<ChainStep[]>(() => defaultChain(locale));
-  const [stepsLocale, setStepsLocale] = useState(locale);
+  const steps = useSyncExternalStore(
+    subscribeClientStore,
+    () => getChainSnapshot(locale),
+    getServerChain,
+  );
   const [outputs, setOutputs] = useState<Record<string, RunResult>>({});
-  const [runningId, setRunningId] = useState<string | null>(null);
-  const [error, setError] = useState("");
+  const [running, setRunning] = useState<Running | null>(null);
+  /** The step the error belongs to; null when it concerns the task. */
+  const [error, setError] = useState<{ stepId: string | null; text: string } | null>(null);
+  const [finishedId, setFinishedId] = useState<string | null>(null);
+  const [resetOpen, setResetOpen] = useState(false);
+  const taskRef = useRef<HTMLTextAreaElement>(null);
+  const request = useRef<AbortController | null>(null);
 
-  if (stepsLocale !== locale) {
-    setStepsLocale(locale);
-    setSteps(defaultChain(locale));
-    setOutputs({});
-  }
+  // Leaving the page stops the steps that have not run yet.
+  useEffect(() => () => request.current?.abort(), []);
 
   const assembled = useMemo(() => assembleChain(spec, steps), [spec, steps]);
+  const changed = useMemo(
+    () => JSON.stringify(steps) !== JSON.stringify(defaultChain(locale)),
+    [steps, locale],
+  );
+  const lastId = assembled.at(-1)?.id;
 
-  async function runStep(index: number) {
-    const step = assembled[index];
-    if (!step) return;
+  function editStep(id: string, patch: Partial<ChainStep>) {
+    writeChain(
+      locale,
+      steps.map((step) => (step.id === id ? { ...step, ...patch } : step)),
+    );
+  }
+
+  function resetSteps() {
+    writeChain(locale, null);
+    setOutputs({});
+    setFinishedId(null);
+    setError(null);
+    setResetOpen(false);
+  }
+
+  async function run(first: number, all: boolean) {
     if (!spec.task.trim()) {
-      setError(t.noTask);
+      setError({ stepId: null, text: t.noTask });
+      taskRef.current?.focus();
       return;
     }
-    setRunningId(step.id);
-    setError("");
-    const previous =
-      index > 0 ? (outputs[assembled[index - 1]?.id ?? ""]?.text ?? "") : "";
-    const prompt = step.prompt.replace(
-      "<<<PREVIOUS_OUTPUT>>>",
-      previous || t.previousOutput,
-    );
-    try {
-      const response = await fetch("/api/run", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ spec, prompt }),
-      });
-      if (!response.ok) throw new Error("run failed");
-      const data = (await response.json()) as RunResult;
-      setOutputs((current) => ({ ...current, [step.id]: data }));
-    } catch {
-      setError(t.runError);
-    } finally {
-      setRunningId(null);
+    const plan = all ? assembled : assembled.slice(first, first + 1);
+    const controller = new AbortController();
+    request.current = controller;
+    setError(null);
+    setFinishedId(null);
+    if (all) setOutputs({});
+
+    let previous = all ? "" : (outputs[assembled[first - 1]?.id ?? ""]?.text ?? "");
+    for (const [offset, step] of plan.entries()) {
+      setRunning({ index: first + offset, all });
+      try {
+        const result = await requestRun(
+          spec,
+          fillPreviousOutput(step.prompt, previous || t.previousOutput),
+          controller.signal,
+        );
+        previous = result.text;
+        setOutputs((current) => ({ ...current, [step.id]: result }));
+      } catch (cause) {
+        if (controller.signal.aborted) return;
+        setError({ stepId: step.id, text: runErrorText(cause, t) });
+        setRunning(null);
+        return;
+      }
     }
+    setRunning(null);
+    if (all) setFinishedId(plan.at(-1)?.id ?? null);
   }
 
   return (
@@ -78,103 +128,159 @@ export function ChainsWorkbench() {
         <CardHeader>
           <CardTitle>{t.task}</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="grid gap-3">
           <Textarea
+            ref={taskRef}
             aria-label={t.task}
             value={spec.task}
             onChange={(event) => writeDraft({ ...spec, task: event.target.value })}
             placeholder={t.taskPlaceholder}
             className="min-h-24"
           />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Button
+              variant="start"
+              onClick={() => run(0, true)}
+              disabled={running !== null || assembled.length === 0}
+            >
+              {running?.all
+                ? `${t.step} ${running.index + 1} / ${assembled.length}…`
+                : t.runAll}
+            </Button>
+            <p role="status" className="text-sm">
+              {finishedId && finishedId === lastId ? (
+                <>
+                  {t.chainDone}{" "}
+                  <a href={`#result-${finishedId}`} className="font-semibold underline">
+                    {t.finalResult}
+                  </a>
+                </>
+              ) : null}
+            </p>
+          </div>
+          {error && error.stepId === null ? (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {error.text}
+            </p>
+          ) : null}
         </CardContent>
       </Card>
 
       <ol>
-        {assembled.map((step, index) => (
-          <li key={step.id} className="chain-step">
-            <div className="chain-rail" aria-hidden="true">
-              <span>{index + 1}</span>
-            </div>
-            <Card className="mb-6">
-              <CardHeader className="flex flex-row items-center justify-between gap-2">
-                <CardTitle>{step.title || t.stepTitle}</CardTitle>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() =>
-                    setSteps((current) => current.filter((item) => item.id !== step.id))
-                  }
-                >
-                  {t.remove}
-                </Button>
-              </CardHeader>
-              <CardContent className="grid gap-3">
-                <div className="grid gap-2">
-                  <Label htmlFor={`title-${step.id}`}>{t.stepTitle}</Label>
-                  <Input
-                    id={`title-${step.id}`}
-                    value={step.title}
-                    onChange={(event) =>
-                      setSteps((current) =>
-                        current.map((item) =>
-                          item.id === step.id
-                            ? { ...item, title: event.target.value }
-                            : item,
-                        ),
+        {assembled.map((step, index) => {
+          const name = step.title || `${t.step} ${index + 1}`;
+          const output = outputs[step.id];
+          return (
+            <li key={step.id} className="chain-step">
+              <div className="chain-rail" aria-hidden="true">
+                <span>{index + 1}</span>
+              </div>
+              <Card className="mb-6">
+                <CardHeader className="flex flex-row items-center justify-between gap-2">
+                  <CardTitle>{name}</CardTitle>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={running !== null}
+                    onClick={() =>
+                      writeChain(
+                        locale,
+                        steps.filter((item) => item.id !== step.id),
                       )
                     }
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor={`instruction-${step.id}`}>{t.stepInstruction}</Label>
-                  <Textarea
-                    id={`instruction-${step.id}`}
-                    value={step.instruction}
-                    onChange={(event) =>
-                      setSteps((current) =>
-                        current.map((item) =>
-                          item.id === step.id
-                            ? { ...item, instruction: event.target.value }
-                            : item,
-                        ),
-                      )
-                    }
-                  />
-                </div>
-                <pre tabIndex={0} className="output max-h-56 overflow-auto">
-                  {step.prompt}
-                </pre>
-                <Button
-                  variant="start"
-                  className="justify-self-start"
-                  onClick={() => runStep(index)}
-                  disabled={runningId === step.id}
-                >
-                  {runningId === step.id ? t.running : t.run}
-                </Button>
-                {outputs[step.id] ? (
-                  <pre className="output">{outputs[step.id]?.text}</pre>
-                ) : null}
-              </CardContent>
-            </Card>
-          </li>
-        ))}
+                  >
+                    {t.remove}
+                  </Button>
+                </CardHeader>
+                <CardContent className="grid gap-3">
+                  <div className="grid gap-2">
+                    <Label htmlFor={`title-${step.id}`}>{t.stepTitle}</Label>
+                    <Input
+                      id={`title-${step.id}`}
+                      value={step.title}
+                      onChange={(event) => editStep(step.id, { title: event.target.value })}
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor={`instruction-${step.id}`}>{t.stepInstruction}</Label>
+                    <Textarea
+                      id={`instruction-${step.id}`}
+                      value={step.instruction}
+                      onChange={(event) =>
+                        editStep(step.id, { instruction: event.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-semibold">{t.prompt}</h3>
+                    <CopyButton
+                      size="sm"
+                      text={step.prompt}
+                      label={`${t.copyPrompt}: ${name}`}
+                    />
+                  </div>
+                  <pre tabIndex={0} className="output max-h-56 overflow-auto">
+                    {step.prompt}
+                  </pre>
+                  <Button
+                    variant="outline"
+                    className="justify-self-start"
+                    onClick={() => run(index, false)}
+                    disabled={running !== null}
+                  >
+                    {running?.index === index ? t.running : t.run}
+                  </Button>
+                  {error?.stepId === step.id ? (
+                    <p role="alert" className="text-sm font-medium text-destructive">
+                      {error.text}
+                    </p>
+                  ) : null}
+                  {output ? <RunOutput id={`result-${step.id}`} result={output} /> : null}
+                </CardContent>
+              </Card>
+            </li>
+          );
+        })}
       </ol>
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Button
+          variant="outline"
+          disabled={running !== null}
+          onClick={() =>
+            writeChain(locale, [...steps, { id: createId(), title: "", instruction: "" }])
+          }
+        >
+          {t.addStep}
+        </Button>
+        {changed ? (
+          <>
+            <Button
+              variant="ghost"
+              disabled={running !== null}
+              onClick={() => setResetOpen(true)}
+            >
+              {t.resetSteps}
+            </Button>
+            <p className="text-sm text-muted-foreground">{t.stepsSaved}</p>
+          </>
+        ) : null}
+      </div>
 
-      <Button
-        variant="outline"
-        className="self-start"
-        onClick={() =>
-          setSteps((current) => [
-            ...current,
-            { id: createId(), title: "", instruction: "" },
-          ])
-        }
-      >
-        {t.addStep}
-      </Button>
+      <Dialog open={resetOpen} onOpenChange={setResetOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t.resetSteps}</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm">{t.resetStepsNote}</p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setResetOpen(false)}>
+              {t.cancel}
+            </Button>
+            <Button onClick={resetSteps}>{t.resetStepsConfirm}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

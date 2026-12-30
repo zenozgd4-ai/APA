@@ -3,6 +3,9 @@ import type { PromptSpec, RunResult } from "./engine/types";
 
 const MAX_PROMPT = 16_000;
 
+/** The AI service was called and gave no usable answer. */
+export class ProviderError extends Error {}
+
 function liveProvider(): { name: string; key: string } | null {
   if (process.env.OPENAI_API_KEY) {
     return { name: "openai", key: process.env.OPENAI_API_KEY };
@@ -29,18 +32,17 @@ export async function runPrompt(spec: PromptSpec, assembled: string): Promise<Ru
   }
 
   try {
-    if (provider.name === "openai") {
-      const text = await callOpenAI(provider.key, prompt);
-      return { mode: "live", provider: "openai", text };
-    }
-    if (provider.name === "anthropic") {
-      const text = await callAnthropic(provider.key, prompt);
-      return { mode: "live", provider: "anthropic", text };
-    }
-    const text = await callGemini(provider.key, prompt);
-    return { mode: "live", provider: "gemini", text };
-  } catch {
-    return { mode: "sample", provider: null, text: mockRun(spec, prompt) };
+    const text =
+      provider.name === "openai"
+        ? await callOpenAI(provider.key, prompt)
+        : provider.name === "anthropic"
+          ? await callAnthropic(provider.key, prompt)
+          : await callGemini(provider.key, prompt);
+    return { mode: "live", provider: provider.name, text };
+  } catch (cause) {
+    // Status only: a provider's own message can repeat part of the key.
+    console.error("Live run failed:", cause instanceof Error ? cause.message : "unknown");
+    throw new ProviderError(provider.name);
   }
 }
 
@@ -58,7 +60,7 @@ async function callOpenAI(key: string, prompt: string): Promise<string> {
       messages: [{ role: "user", content: prompt }],
     }),
   });
-  if (!response.ok) throw new Error("openai failed");
+  if (!response.ok) throw new Error(`openai failed: ${response.status}`);
   const data = (await response.json()) as {
     choices?: { message?: { content?: string } }[];
   };
@@ -81,7 +83,7 @@ async function callAnthropic(key: string, prompt: string): Promise<string> {
       messages: [{ role: "user", content: prompt }],
     }),
   });
-  if (!response.ok) throw new Error("anthropic failed");
+  if (!response.ok) throw new Error(`anthropic failed: ${response.status}`);
   const data = (await response.json()) as {
     content?: { type?: string; text?: string }[];
   };
@@ -105,7 +107,7 @@ async function callGemini(key: string, prompt: string): Promise<string> {
       }),
     },
   );
-  if (!response.ok) throw new Error("gemini failed");
+  if (!response.ok) throw new Error(`gemini failed: ${response.status}`);
   const data = (await response.json()) as {
     candidates?: { content?: { parts?: { text?: string }[] } }[];
   };

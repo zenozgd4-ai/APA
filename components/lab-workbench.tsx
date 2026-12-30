@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
+import { CopyButton } from "@/components/copy-button";
 import { PageHeading } from "@/components/page-heading";
 import { useLocale } from "@/components/providers";
+import { RunOutput } from "@/components/run-output";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,6 +16,7 @@ import {
   subscribeClientStore,
   writeDraft,
 } from "@/lib/client-store";
+import { requestRun, runErrorText } from "@/lib/run";
 
 export function LabWorkbench() {
   const { locale, t } = useLocale();
@@ -24,28 +27,22 @@ export function LabWorkbench() {
   );
   const [results, setResults] = useState<Record<string, RunResult>>({});
   const [running, setRunning] = useState<string | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{ id: string; text: string } | null>(null);
 
   const variants = useMemo(() => buildLabVariants(spec), [spec]);
 
   async function runVariant(id: string, prompt: string) {
     if (!spec.task.trim()) {
-      setError(t.noTask);
+      setError({ id, text: t.noTask });
       return;
     }
     setRunning(id);
-    setError("");
+    setError(null);
     try {
-      const response = await fetch("/api/run", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ spec, prompt }),
-      });
-      if (!response.ok) throw new Error("run failed");
-      const data = (await response.json()) as RunResult;
+      const data = await requestRun(spec, prompt);
       setResults((current) => ({ ...current, [id]: data }));
-    } catch {
-      setError(t.runError);
+    } catch (cause) {
+      setError({ id, text: runErrorText(cause, t) });
     } finally {
       setRunning(null);
     }
@@ -68,7 +65,6 @@ export function LabWorkbench() {
           />
         </CardContent>
       </Card>
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
       <div className="grid gap-4 lg:grid-cols-2">
         {variants.map((variant) => (
           <Card key={variant.id}>
@@ -92,6 +88,14 @@ export function LabWorkbench() {
               >
                 <i style={{ width: `${variant.score}%` }} />
               </div>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-semibold">{t.prompt}</h3>
+                <CopyButton
+                  size="sm"
+                  text={variant.prompt}
+                  label={`${t.copyPrompt}: ${variant.name[locale]}`}
+                />
+              </div>
               <pre tabIndex={0} className="output max-h-64 overflow-auto">
                 {variant.prompt}
               </pre>
@@ -99,15 +103,16 @@ export function LabWorkbench() {
                 variant="start"
                 className="self-start"
                 onClick={() => runVariant(variant.id, variant.prompt)}
-                disabled={running === variant.id}
+                disabled={running !== null}
               >
                 {running === variant.id ? t.running : t.run}
               </Button>
-              {results[variant.id] ? (
-                <pre className="output">
-                  {results[variant.id]?.text}
-                </pre>
+              {error?.id === variant.id ? (
+                <p role="alert" className="text-sm font-medium text-destructive">
+                  {error.text}
+                </p>
               ) : null}
+              {results[variant.id] ? <RunOutput result={results[variant.id]!} /> : null}
             </CardContent>
           </Card>
         ))}
