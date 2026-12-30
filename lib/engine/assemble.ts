@@ -307,6 +307,14 @@ function siteInstructions(spec: PromptSpec): string {
  */
 function answerPlace(spec: PromptSpec): string {
   const { locale } = spec;
+  // A note under a table can say what is uncertain: the shape below allows it.
+  if (askedForm(spec.task) === "table" && spec.outputFormat === "table" && !needsWorking(spec)) {
+    return tx(
+      locale,
+      "Start directly with the table, with no introduction.",
+      "Commencez directement par le tableau, sans introduction.",
+    );
+  }
   // The task already says what the answer looks like: anything more would break it.
   if (askedForm(spec.task) !== null && !needsWorking(spec)) {
     return tx(
