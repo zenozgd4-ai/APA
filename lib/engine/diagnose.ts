@@ -265,8 +265,8 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
               hint:
                 state === "empty"
                   ? say(
-                      "It is on the shaft but has nothing inside, so it does not turn.",
-                      "Elle est sur l'arbre mais ne contient rien, donc elle ne tourne pas.",
+                      "It is fitted but has nothing inside, so it does not work.",
+                      "Elle est montée mais ne contient rien, donc elle ne fonctionne pas.",
                     )
                   : TECHNIQUE_MAP[id].summary[locale],
               action:

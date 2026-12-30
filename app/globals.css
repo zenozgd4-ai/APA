@@ -142,7 +142,7 @@
     gap: 1.75rem;
   }
   .engine-stage {
-    height: clamp(150px, 27vw, 330px);
+    height: clamp(300px, 46vw, 450px);
   }
   .engine-stage canvas {
     display: block;
@@ -151,34 +151,33 @@
     touch-action: pan-y;
   }
 
-  /* one large dial, then the four readings it is made of */
+  /* the score in the middle, the four readings it is made of around it */
   .instruments {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.25rem 1rem;
-    align-content: start;
+    grid-template:
+      "clarity assembly"
+      "main main"
+      "reliability load" / 1fr 1fr;
+    gap: 1.5rem 1rem;
+    align-content: center;
+    text-align: center;
   }
   .instrument {
     display: flex;
     flex-direction: column;
+    align-items: center;
     gap: 0.5rem;
     min-width: 0;
   }
   .instrument .dial {
     width: min(100%, 124px);
   }
-  .instrument-main .panel-title {
-    margin-bottom: 0.25rem;
-  }
-  .instrument-main {
-    grid-column: 1 / -1;
-    flex-direction: row;
-    align-items: center;
-    gap: 1.25rem;
-  }
   .instrument-main .dial {
-    width: 156px;
-    flex: none;
+    width: 188px;
+  }
+  .instrument-main p {
+    max-width: 30ch;
+    margin-top: 0.25rem;
   }
   .gauge-state {
     margin-top: 0.125rem;
@@ -208,39 +207,29 @@
 
   @media (min-width: 700px) {
     .instruments {
-      grid-template-columns: 1.35fr repeat(4, minmax(0, 1fr));
+      grid-template: "clarity assembly main reliability load" / 1fr 1fr 1.5fr 1fr 1fr;
     }
-    .instrument-main {
-      grid-column: auto;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 0.5rem;
+    /* small dials share the centre line of the large one */
+    .instrument:not(.instrument-main) .dial {
+      margin-block: 32px;
     }
   }
   @media (min-width: 1200px) {
     .engine-room {
-      grid-template-columns: minmax(0, 1fr) 500px;
+      grid-template-columns: minmax(0, 1fr) 520px;
       align-items: center;
-      gap: 3rem;
+      gap: 2.5rem;
     }
     .instruments {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template:
+        "clarity main reliability"
+        "assembly main load" / 1fr 1.35fr 1fr;
     }
-    .instrument {
-      flex-direction: row;
-      align-items: center;
-      gap: 0.875rem;
-    }
-    .instrument .dial {
-      width: 100px;
-      flex: none;
+    .instrument:not(.instrument-main) .dial {
+      margin-block: 0;
     }
     .instrument-main {
-      grid-column: 1 / -1;
-      gap: 1.25rem;
-    }
-    .instrument-main .dial {
-      width: 168px;
+      align-self: center;
     }
   }
 

@@ -43,8 +43,8 @@ export const TECHNIQUE_PAINT = Object.fromEntries(
 
 export type PartId = TechniqueId | "task";
 
-/** Order of the parts on the shaft: the same order the sections take in the prompt. */
-export const SHAFT_ORDER: PartId[] = [
+/** Order of the parts: the same order the sections take in the prompt. */
+export const PART_ORDER: PartId[] = [
   "role",
   "meta",
   "task",

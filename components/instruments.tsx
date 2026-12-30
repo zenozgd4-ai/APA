@@ -19,7 +19,7 @@ export function Instruments({ score }: { score: PromptScore }) {
 
   return (
     <div className="instruments">
-      <div className="instrument instrument-main">
+      <div className="instrument instrument-main" style={{ gridArea: "main" }}>
         <Dial
           position={score.total}
           value={String(score.total)}
@@ -35,7 +35,7 @@ export function Instruments({ score }: { score: PromptScore }) {
         const load = id === "load";
         const value = load ? score.tokens.toLocaleString(locale) : String(score.gauges[id]);
         return (
-          <div key={id} className="instrument">
+          <div key={id} className="instrument" style={{ gridArea: id }}>
             <Dial
               position={load ? loadPosition(score.tokens) : score.gauges[id]}
               value={value}

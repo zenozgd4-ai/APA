@@ -6,9 +6,9 @@ The interface defaults to English. French is available from the language switch 
 
 ## Design
 
-The studio is drawn as an engine. Each technique is a part, and the parts sit in the same order as the sections of the prompt. A part takes its shape from its settings: a tree has one lobe per branch, a bearing one ball per attempt, a guard one bolt per rule.
+The studio is drawn as one engine, shown as a cutaway. Each technique is a part with its own place in it: the role is the block, the task the crankshaft, chain-of-thought the pistons, tree of thoughts the intake, self-consistency the flywheel, chaining the timing chain, examples the camshaft, sources the fuel injection, meta-prompting the air filter, guardrails the cylinder head, and structured output the gearbox. Some parts follow their settings: one intake branch and cylinder per path, one flywheel hole per attempt, one head bolt per rule, and one pair of gears per answer format.
 
-Fitted parts join into one housing. A part that works turns with the shaft. A part that is empty, or that the task needs and does not have, leaves its bay open, turns red, and does not turn. The quality score sets how fast and how smoothly the engine runs, and without a task it does not start. Motion stops when the system asks for reduced motion.
+While the engine is off, the parts wait apart, each in front of its place. Switched on, they close up and the engine runs. The quality score sets how fast and how smoothly it turns. A part that is empty, or that the task needs and does not have, is red, smokes, and does not move; without a task nothing turns, and without an answer format the gearbox stays in neutral. Parts the task does not need are left in bare metal. When the system asks for reduced motion, the parts change place without moving.
 
 The renderer in `lib/machine`, the logo, and the styles were written for this project. It uses no third-party template or image. The fonts are Archivo and Red Hat Mono, both under the SIL Open Font License.
 

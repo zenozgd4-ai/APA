@@ -12,7 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { SHAFT_ORDER } from "@/lib/engine/accents";
+import { PART_ORDER } from "@/lib/engine/accents";
 import { createId } from "@/lib/engine/spec";
 import { TECHNIQUE_MAP } from "@/lib/engine/techniques";
 import type { OutputFormat, PromptSpec, TechniqueId } from "@/lib/engine/types";
@@ -296,7 +296,7 @@ export function TechniqueSettings({ spec, update }: { spec: PromptSpec; update: 
     }
   }
 
-  const groups = SHAFT_ORDER.filter(
+  const groups = PART_ORDER.filter(
     (id): id is TechniqueId => id !== "task" && spec.techniques.includes(id),
   )
     .map(settingsFor)

@@ -2,11 +2,11 @@
 
 import { useEffect, useRef } from "react";
 import { useLocale } from "@/components/providers";
-import { SHAFT_ORDER, type PartId } from "@/lib/engine/accents";
+import { PART_ORDER, type PartId } from "@/lib/engine/accents";
 import type { PartState } from "@/lib/engine/diagnose";
 import { TECHNIQUE_MAP } from "@/lib/engine/techniques";
 import type { PromptSpec, TechniqueId } from "@/lib/engine/types";
-import { drawPart } from "@/lib/machine/parts";
+import { drawPartFigure } from "@/lib/machine/parts";
 
 const ICON = 52;
 
@@ -23,8 +23,7 @@ function PartIcon({ id, spec, state }: { id: PartId; spec: PromptSpec; state: Pa
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, ICON, ICON);
     const paint = state === "working" || state === "optional" ? 1 : 0;
-    const place = { x: ICON / 2 - 2, y: ICON / 2, scale: 0.4, angle: -0.35 };
-    drawPart(ctx, id, spec, place, paint, state === "empty" ? 1 : 0);
+    drawPartFigure(ctx, id, spec, ICON, paint, state === "empty" ? 1 : 0);
   }, [id, spec, state]);
 
   return (
@@ -71,7 +70,7 @@ export function PartsTray({ spec, states, active, onActive, onToggle, onTask }: 
         )}
       </p>
       <ul className="parts-tray">
-        {SHAFT_ORDER.map((id) => (
+        {PART_ORDER.map((id) => (
           <li key={id}>
             <button
               type="button"

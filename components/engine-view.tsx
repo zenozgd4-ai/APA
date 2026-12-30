@@ -1,7 +1,7 @@
 "use client";
 
 import { Play, Square } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useLocale } from "@/components/providers";
 import { Button } from "@/components/ui/button";
 import type { PartId } from "@/lib/engine/accents";
@@ -48,30 +48,35 @@ export function EngineView({ spec, states, score, busy, active, onActive }: Engi
   }, []);
 
   const hasTask = states.task === "working";
-  const running = (on && hasTask) || busy;
-
   useEffect(() => {
-    scene?.update({ spec, states, score, running, active });
-  }, [scene, spec, states, score, running, active]);
+    scene?.update({ spec, states, score, on, busy, active });
+  }, [scene, spec, states, score, on, busy, active]);
 
   const faults = Object.values(states).filter(
     (state) => state === "empty" || state === "needed",
   ).length;
   const status = !hasTask
-    ? t.engineStopped
+    ? on
+      ? t.engineStopped
+      : t.engineNoTask
+    : !on
+      ? t.engineReady
     : score < 50
       ? t.engineRough
-      : score < 80
+      : score < 80 || faults > 0
         ? t.engineUneven
         : t.engineSmooth;
+
+  const partUnder = ({ nativeEvent }: PointerEvent) =>
+    scene?.partAt(nativeEvent.offsetX, nativeEvent.offsetY) ?? null;
 
   return (
     <div className="flex min-w-0 flex-col">
       <div className="engine-stage" aria-hidden="true">
         <canvas
           ref={canvasRef}
-          onPointerMove={(event) => onActive(scene?.partAt(event.nativeEvent.offsetX) ?? null)}
-          onPointerDown={(event) => onActive(scene?.partAt(event.nativeEvent.offsetX) ?? null)}
+          onPointerMove={(event) => onActive(partUnder(event))}
+          onPointerDown={(event) => onActive(partUnder(event))}
           onPointerLeave={(event) => {
             if (event.pointerType === "mouse") onActive(null);
           }}
@@ -86,14 +91,9 @@ export function EngineView({ spec, states, score, busy, active, onActive }: Engi
             </span>
           ) : null}
         </p>
-        <Button
-          variant="outline"
-          className="motion-reduce:hidden"
-          disabled={!hasTask}
-          onClick={() => setOn(!on)}
-        >
-          {on && hasTask ? <Square aria-hidden="true" /> : <Play aria-hidden="true" />}
-          {on && hasTask ? t.engineStop : t.engineStart}
+        <Button variant="outline" onClick={() => setOn(!on)}>
+          {on ? <Square aria-hidden="true" /> : <Play aria-hidden="true" />}
+          {on ? t.engineStop : t.engineStart}
         </Button>
       </div>
     </div>
