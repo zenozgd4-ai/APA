@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Check, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { EngineShaft } from "@/components/engine-shaft";
 import { useLocale } from "@/components/providers";
-import { Badge } from "@/components/ui/badge";
+import { ScoreDial } from "@/components/score-dial";
+import { TechniqueSettings } from "@/components/technique-settings";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -14,22 +16,15 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { assemblePrompt } from "@/lib/engine/assemble";
-import { accentForTechniques, TECHNIQUE_ACCENTS } from "@/lib/engine/accents";
+import type { PartId } from "@/lib/engine/accents";
+import { assemblePrompt, assembleSections } from "@/lib/engine/assemble";
 import { kindLabel, recommendTechniques, scorePrompt } from "@/lib/engine/analyze";
 import { optimizeSpec, rewriteTask } from "@/lib/engine/optimize";
 import { SAMPLE_TASKS } from "@/lib/engine/samples";
 import { createId, toggleTechnique } from "@/lib/engine/spec";
-import { TECHNIQUES, defaultConstraints } from "@/lib/engine/techniques";
-import type { OutputFormat, PromptSpec, RunResult } from "@/lib/engine/types";
+import { defaultConstraints } from "@/lib/engine/techniques";
+import type { PromptSpec, RunResult } from "@/lib/engine/types";
 import {
   getDraftSnapshot,
   getServerDraft,
@@ -38,6 +33,7 @@ import {
   writeLibrary,
 } from "@/lib/client-store";
 import { loadLibrary, upsertPrompt } from "@/lib/library";
+import { partPaint } from "@/lib/machine/parts";
 
 export function Studio() {
   const { locale, t } = useLocale();
@@ -46,6 +42,8 @@ export function Studio() {
     () => getDraftSnapshot(locale),
     getServerDraft,
   );
+  const taskRef = useRef<HTMLTextAreaElement>(null);
+  const [active, setActive] = useState<PartId | null>(null);
   const [copied, setCopied] = useState(false);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState("");
@@ -61,16 +59,14 @@ export function Studio() {
       .catch(() => setLive(false));
   }, []);
 
+  const sections = useMemo(() => assembleSections(spec), [spec]);
   const assembled = useMemo(() => assemblePrompt(spec), [spec]);
   const score = useMemo(() => scorePrompt(spec, assembled), [spec, assembled]);
   const recommended = useMemo(() => recommendTechniques(spec), [spec]);
-
-  function commit(next: PromptSpec) {
-    writeDraft(next);
-  }
+  const met = score.checks.filter((check) => check.passed).length;
 
   function update<K extends keyof PromptSpec>(key: K, value: PromptSpec[K]) {
-    commit({ ...spec, [key]: value });
+    writeDraft({ ...spec, [key]: value });
   }
 
   async function copyPrompt() {
@@ -82,6 +78,7 @@ export function Studio() {
   async function run() {
     if (!spec.task.trim()) {
       setRunError(t.noTask);
+      taskRef.current?.focus();
       return;
     }
     setRunning(true);
@@ -117,407 +114,57 @@ export function Studio() {
   }
 
   return (
-    <div
-      className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,0.95fr)]"
-      style={{ ["--signal" as string]: accentForTechniques(spec.techniques) }}
-    >
-      <div className="order-3 flex min-w-0 flex-col gap-4 xl:order-1">
-        <Card className="relative pt-8">
-          <span className="signal-dock absolute left-1/2 top-0 -translate-x-1/2">
-            <span className="dot" />
-            {t.score}
-          </span>
-          <CardContent className="flex flex-col gap-3 pt-4">
-            <div className="flex items-baseline gap-2">
-              <span className="text-6xl font-normal tracking-tight tabular-nums">
-                {score.total}
-              </span>
-              <span className="text-base font-medium" style={{ color: "var(--signal)" }}>
-                / 100
-              </span>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {t.kind}: {kindLabel(score.kind, locale)}
-            </p>
-            <div className="text-xs text-muted-foreground">{t.checks}</div>
-            {score.checks.map((check) => (
-              <div
-                key={check.id}
-                className="rounded-2xl border border-border bg-[#1b1b21] p-3 text-xs"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span>{check.label}</span>
-                  <span className={check.passed ? "signal-chip" : "text-muted-foreground"}>
-                    {check.passed ? t.passed : t.missing}
-                  </span>
-                </div>
-                {!check.passed ? (
-                  <p className="mt-1 text-muted-foreground">{check.hint}</p>
-                ) : null}
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+    <div className="flex min-w-0 flex-col gap-6">
+      <div className="max-w-3xl pt-4">
+        <h1 className="display-title">{t.headline}</h1>
+        <p className="mt-3 text-base text-muted-foreground">{t.subline}</p>
       </div>
 
-      <div className="order-2 flex min-w-0 flex-col gap-4">
-        <Card className="relative min-h-[420px] pt-8">
-          <span className="signal-dock absolute left-1/2 top-0 -translate-x-1/2">
-            <span className="dot" />
-            {t.assembled}
-          </span>
-          <CardContent className="flex flex-col gap-3 pt-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="signal-chip">{live ? t.liveMode : t.sampleMode}</span>
-              <span className="font-mono text-xs text-muted-foreground">
-                {assembled.length}
-              </span>
+      <div className="engine">
+        <div className="gauge">
+          <ScoreDial score={score.total} label={t.score} />
+          <div>
+            <div className="font-semibold">{t.score}</div>
+            <div className="text-sm text-muted-foreground">
+              {met}/{score.checks.length} {t.checksMet}
             </div>
-            <pre className="max-h-[420px] overflow-auto rounded-2xl bg-[#0b0b0e] p-4 font-mono text-xs leading-6 whitespace-pre-wrap">
-              {assembled}
-            </pre>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={copyPrompt}>
-                {copied ? t.copied : t.copy}
-              </Button>
-              <Button variant="outline" onClick={() => setSaveOpen(true)}>
-                {t.save}
-              </Button>
-              <Button onClick={run} disabled={running}>
-                {running ? t.running : t.run}
-              </Button>
-            </div>
-            {runError ? <p className="text-sm text-destructive">{runError}</p> : null}
-            {result ? (
-              <div className="rounded-2xl border border-border bg-[#1b1b21] p-3">
-                <div className="mb-2 text-xs text-muted-foreground">
-                  {result.mode === "live" ? t.liveMode : t.sampleMode}
-                  {result.provider ? ` · ${result.provider}` : ""}
-                </div>
-                <pre className="font-mono text-xs leading-6 whitespace-pre-wrap">
-                  {result.text}
-                </pre>
-              </div>
-            ) : null}
-          </CardContent>
-        </Card>
-        <div className="picker-dock w-full min-w-0 justify-start">
-          {TECHNIQUES.map((technique) => {
-            const enabled = spec.techniques.includes(technique.id);
-            return (
-              <button
-                key={technique.id}
-                type="button"
-                className="picker-btn"
-                aria-pressed={enabled}
-                style={{ ["--c" as string]: TECHNIQUE_ACCENTS[technique.id] }}
-                onClick={() =>
-                  commit(toggleTechnique(spec, technique.id, !enabled))
-                }
-              >
-                <span className="dot" />
-                <span className="text-sm font-medium">{technique.code}</span>
-              </button>
-            );
-          })}
+          </div>
         </div>
+        <EngineShaft
+          spec={spec}
+          running={running}
+          recommended={recommended}
+          active={active}
+          onActive={setActive}
+          onToggle={(id) => writeDraft(toggleTechnique(spec, id, !spec.techniques.includes(id)))}
+          onTask={() => taskRef.current?.focus()}
+        />
       </div>
 
-      <div className="order-1 flex min-w-0 flex-col gap-4 xl:order-3">
-        {!spec.task.trim() ? (
-          <Card>
-            <CardContent className="pt-4 text-sm text-muted-foreground">
-              {t.emptyStudio}
-            </CardContent>
-          </Card>
-        ) : null}
-
-        <Card>
-          <CardHeader>
-            <CardTitle>{t.samples}</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-2 sm:grid-cols-2">
-            {SAMPLE_TASKS.map((sample) => (
-              <button
-                key={sample.id}
-                type="button"
-                onClick={() => commit(sample.spec(locale))}
-                className="rounded-lg border border-border p-3 text-start hover:bg-muted"
-              >
-                <div className="font-medium">{sample.title[locale]}</div>
-                <div className="mt-1 text-xs text-muted-foreground">
-                  {sample.blurb[locale]}
-                </div>
-              </button>
-            ))}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-2">
-            <CardTitle>{t.task}</CardTitle>
-            <Badge variant="outline">
-              {t.kind}: {kindLabel(score.kind, locale)}
-            </Badge>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div className="grid min-w-0 gap-8">
+          <div className="grid gap-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="panel-title">
+                <label htmlFor="task">{t.task}</label>
+              </h2>
+              <span className="text-sm text-muted-foreground">
+                {t.kind}: {kindLabel(score.kind, locale)}
+              </span>
+            </div>
             <Textarea
+              id="task"
+              ref={taskRef}
               value={spec.task}
               onChange={(event) => update("task", event.target.value)}
               placeholder={t.taskPlaceholder}
               className="min-h-32"
             />
-            {spec.techniques.includes("role") ? (
-              <div className="grid gap-2">
-                <Label htmlFor="role">{t.role}</Label>
-                <Textarea
-                  id="role"
-                  value={spec.role}
-                  onChange={(event) => update("role", event.target.value)}
-                  placeholder={t.rolePlaceholder}
-                />
-              </div>
-            ) : null}
-
-            {spec.techniques.includes("fewShot") ? (
-              <div className="grid gap-2">
-                <div className="flex items-center justify-between">
-                  <Label>{t.examples}</Label>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      update("examples", [
-                        ...spec.examples,
-                        { id: createId(), input: "", output: "" },
-                      ])
-                    }
-                  >
-                    {t.addExample}
-                  </Button>
-                </div>
-                {spec.examples.map((example) => (
-                  <div key={example.id} className="grid gap-2 rounded-lg border p-3">
-                    <Input
-                      value={example.input}
-                      placeholder={t.exampleInput}
-                      onChange={(event) =>
-                        update(
-                          "examples",
-                          spec.examples.map((item) =>
-                            item.id === example.id
-                              ? { ...item, input: event.target.value }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                    <Textarea
-                      value={example.output}
-                      placeholder={t.exampleOutput}
-                      onChange={(event) =>
-                        update(
-                          "examples",
-                          spec.examples.map((item) =>
-                            item.id === example.id
-                              ? { ...item, output: event.target.value }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        update(
-                          "examples",
-                          spec.examples.filter((item) => item.id !== example.id),
-                        )
-                      }
-                    >
-                      {t.remove}
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            ) : null}
-
-            {spec.techniques.includes("rag") ? (
-              <div className="grid gap-2">
-                <div className="flex items-center justify-between">
-                  <Label>{t.sources}</Label>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      update("documents", [
-                        ...spec.documents,
-                        { id: createId(), title: "", body: "" },
-                      ])
-                    }
-                  >
-                    {t.addSource}
-                  </Button>
-                </div>
-                {spec.documents.map((doc) => (
-                  <div key={doc.id} className="grid gap-2 rounded-lg border p-3">
-                    <Input
-                      value={doc.title}
-                      placeholder={t.sourceTitle}
-                      onChange={(event) =>
-                        update(
-                          "documents",
-                          spec.documents.map((item) =>
-                            item.id === doc.id
-                              ? { ...item, title: event.target.value }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                    <Textarea
-                      value={doc.body}
-                      placeholder={t.sourceBody}
-                      onChange={(event) =>
-                        update(
-                          "documents",
-                          spec.documents.map((item) =>
-                            item.id === doc.id
-                              ? { ...item, body: event.target.value }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        update(
-                          "documents",
-                          spec.documents.filter((item) => item.id !== doc.id),
-                        )
-                      }
-                    >
-                      {t.remove}
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            ) : null}
-
-            {spec.techniques.includes("constraints") ? (
-              <div className="grid gap-2">
-                <div className="flex items-center justify-between">
-                  <Label>{t.constraints}</Label>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => update("constraints", [...spec.constraints, ""])}
-                  >
-                    {t.addConstraint}
-                  </Button>
-                </div>
-                {spec.constraints.map((rule, index) => (
-                  <div key={`${rule}-${index}`} className="flex gap-2">
-                    <Input
-                      value={rule}
-                      onChange={(event) =>
-                        update(
-                          "constraints",
-                          spec.constraints.map((item, itemIndex) =>
-                            itemIndex === index ? event.target.value : item,
-                          ),
-                        )
-                      }
-                    />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        update(
-                          "constraints",
-                          spec.constraints.filter((_, itemIndex) => itemIndex !== index),
-                        )
-                      }
-                    >
-                      {t.remove}
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            ) : null}
-
-            {spec.techniques.includes("structured") ? (
-              <div className="grid gap-2">
-                <Label>{t.output}</Label>
-                <Select
-                  value={spec.outputFormat}
-                  onValueChange={(value) => {
-                    if (typeof value === "string") {
-                      update("outputFormat", value as OutputFormat);
-                    }
-                  }}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="markdown">{t.markdown}</SelectItem>
-                    <SelectItem value="list">{t.list}</SelectItem>
-                    <SelectItem value="table">{t.table}</SelectItem>
-                    <SelectItem value="json">{t.json}</SelectItem>
-                    <SelectItem value="free">{t.free}</SelectItem>
-                  </SelectContent>
-                </Select>
-                {spec.outputFormat === "json" ? (
-                  <Textarea
-                    value={spec.jsonSchema}
-                    onChange={(event) => update("jsonSchema", event.target.value)}
-                    className="min-h-28 font-mono text-xs"
-                  />
-                ) : null}
-              </div>
-            ) : null}
-
-            {spec.techniques.includes("tot") ? (
-              <div className="grid gap-2">
-                <Label htmlFor="tot">{t.totBranches}</Label>
-                <Input
-                  id="tot"
-                  type="number"
-                  min={2}
-                  max={5}
-                  value={spec.totBranches}
-                  onChange={(event) =>
-                    update("totBranches", Number(event.target.value) || 3)
-                  }
-                />
-              </div>
-            ) : null}
-
-            {spec.techniques.includes("selfConsistency") ? (
-              <div className="grid gap-2">
-                <Label htmlFor="sc">{t.consistencyRuns}</Label>
-                <Input
-                  id="sc"
-                  type="number"
-                  min={3}
-                  max={9}
-                  value={spec.consistencyRuns}
-                  onChange={(event) =>
-                    update("consistencyRuns", Number(event.target.value) || 5)
-                  }
-                />
-              </div>
-            ) : null}
-
             <div className="flex flex-wrap gap-2">
               <Button
                 onClick={() => {
                   const optimized = optimizeSpec(spec);
-                  commit({ ...optimized, task: rewriteTask(optimized) });
+                  writeDraft({ ...optimized, task: rewriteTask(optimized) });
                 }}
               >
                 {t.optimize}
@@ -525,11 +172,9 @@ export function Studio() {
               <Button
                 variant="outline"
                 onClick={() =>
-                  commit({
+                  writeDraft({
                     ...spec,
-                    techniques: Array.from(
-                      new Set([...spec.techniques, ...recommended]),
-                    ),
+                    techniques: Array.from(new Set([...spec.techniques, ...recommended])),
                     constraints:
                       spec.constraints.length > 0
                         ? spec.constraints
@@ -540,8 +185,113 @@ export function Studio() {
                 {t.applyRecommended}
               </Button>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+
+          <div>
+            <h2 className="panel-title">{t.startSample}</h2>
+            <ul className="mt-2 divide-y divide-input/50">
+              {SAMPLE_TASKS.map((sample) => (
+                <li key={sample.id}>
+                  <button
+                    type="button"
+                    onClick={() => writeDraft(sample.spec(locale))}
+                    className="w-full py-2.5 text-start text-sm hover:bg-muted focus-visible:outline-3 focus-visible:outline-ring"
+                  >
+                    <span className="font-semibold">{sample.title[locale]}</span>
+                    <span className="block text-muted-foreground">{sample.blurb[locale]}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <TechniqueSettings spec={spec} update={update} />
+        </div>
+
+        <div className="grid min-w-0 gap-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="panel-title">{t.assembled}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {t.promptNote} {assembled.length.toLocaleString(locale)} {t.characters}.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={copyPrompt}>
+                {copied ? t.copied : t.copy}
+              </Button>
+              <Button variant="outline" onClick={() => setSaveOpen(true)}>
+                {t.save}
+              </Button>
+              <Button variant="start" onClick={run} disabled={running}>
+                {running ? t.running : t.run}
+              </Button>
+            </div>
+          </div>
+          {runError ? (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {runError}
+            </p>
+          ) : null}
+
+          {result ? (
+            <div className="grid gap-2">
+              <div className="flex items-baseline justify-between gap-3">
+                <h3 className="font-semibold">{t.result}</h3>
+                <span className="text-sm text-muted-foreground">
+                  {result.mode === "live" ? t.liveMode : t.sampleMode}
+                  {result.provider ? ` (${result.provider})` : ""}
+                </span>
+              </div>
+              <div className="output max-h-96 overflow-auto" tabIndex={0}>
+                {result.text}
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">{live ? t.liveMode : t.sampleMode}</p>
+          )}
+
+          <div className="prompt-sheet" tabIndex={0} role="region" aria-label={t.assembled}>
+            {sections.map((section) => (
+              <div
+                key={section.id}
+                className="prompt-section"
+                data-active={active !== null && section.parts.includes(active)}
+                style={
+                  section.parts[0]
+                    ? { ["--paint" as string]: partPaint(section.parts[0]) }
+                    : undefined
+                }
+              >
+                {section.text}
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-4">
+            <h2 className="panel-title">{t.checks}</h2>
+            <ul className="mt-3 grid gap-x-8 gap-y-3 sm:grid-cols-2">
+              {score.checks.map((check) => (
+                <li key={check.id} className="flex gap-2.5 text-sm">
+                  {check.passed ? (
+                    <Check className="mt-0.5 size-4 shrink-0" strokeWidth={3} aria-hidden="true" />
+                  ) : (
+                    <X
+                      className="mt-0.5 size-4 shrink-0 text-destructive"
+                      strokeWidth={3}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <div>
+                    <span className={check.passed ? undefined : "font-semibold"}>{check.label}</span>
+                    <span className="sr-only">: {check.passed ? t.passed : t.missing}</span>
+                    {check.passed ? null : <p className="text-muted-foreground">{check.hint}</p>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
       </div>
 
       <Dialog open={saveOpen} onOpenChange={setSaveOpen}>

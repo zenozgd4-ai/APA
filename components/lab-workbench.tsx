@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
+import { PageHeading } from "@/components/page-heading";
 import { useLocale } from "@/components/providers";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,16 +53,14 @@ export function LabWorkbench() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="font-heading text-3xl font-medium tracking-tight">{t.lab}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t.labIntro}</p>
-      </div>
+      <PageHeading title={t.lab}>{t.labIntro}</PageHeading>
       <Card>
         <CardHeader>
           <CardTitle>{t.task}</CardTitle>
         </CardHeader>
         <CardContent>
           <Textarea
+            aria-label={t.task}
             value={spec.task}
             onChange={(event) => writeDraft({ ...spec, task: event.target.value })}
             placeholder={t.taskPlaceholder}
@@ -75,22 +74,37 @@ export function LabWorkbench() {
           <Card key={variant.id}>
             <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle>{variant.name[locale]}</CardTitle>
-              <span className="signal-chip" data-tone={variant.score >= 80 ? "good" : variant.score >= 50 ? "mid" : "low"}>
-                {t.score}: {variant.score}
-              </span>
+              <span className="text-lg font-semibold tabular-nums">{variant.score}</span>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
-              <pre className="max-h-64 overflow-auto rounded-lg bg-muted/60 p-3 font-mono text-xs leading-6 whitespace-pre-wrap">
+              <div
+                className="meter"
+                role="img"
+                aria-label={`${t.score}: ${variant.score} / 100`}
+                style={{
+                  ["--paint" as string]:
+                    variant.score >= 80
+                      ? "var(--teal)"
+                      : variant.score >= 50
+                        ? "var(--brass)"
+                        : "var(--oxide)",
+                }}
+              >
+                <i style={{ width: `${variant.score}%` }} />
+              </div>
+              <pre tabIndex={0} className="output max-h-64 overflow-auto">
                 {variant.prompt}
               </pre>
               <Button
+                variant="start"
+                className="self-start"
                 onClick={() => runVariant(variant.id, variant.prompt)}
                 disabled={running === variant.id}
               >
                 {running === variant.id ? t.running : t.run}
               </Button>
               {results[variant.id] ? (
-                <pre className="rounded-lg border p-3 font-mono text-xs leading-6 whitespace-pre-wrap">
+                <pre className="output">
                   {results[variant.id]?.text}
                 </pre>
               ) : null}

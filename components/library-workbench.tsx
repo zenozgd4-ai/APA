@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
+import { PageHeading } from "@/components/page-heading";
 import { useLocale } from "@/components/providers";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -60,11 +61,8 @@ export function LibraryWorkbench() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-3xl font-medium tracking-tight">{t.library}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t.toolsNote}</p>
-        </div>
-        <div className="flex gap-2">
+        <PageHeading title={t.library}>{t.toolsNote}</PageHeading>
+        <div className="flex gap-2 pb-3">
           <Button variant="outline" onClick={exportLibrary}>
             {t.exportJson}
           </Button>
@@ -72,13 +70,13 @@ export function LibraryWorkbench() {
             <input
               type="file"
               accept="application/json"
-              className="sr-only"
+              className="peer sr-only"
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 if (file) void importLibrary(file);
               }}
             />
-            <span className="inline-flex h-10 cursor-pointer items-center rounded-full border border-border px-4 text-sm">
+            <span className="inline-flex h-10 cursor-pointer items-center rounded-lg border border-input px-4 text-sm font-medium hover:bg-muted peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50">
               {t.importJson}
             </span>
           </label>
@@ -109,7 +107,7 @@ export function LibraryWorkbench() {
               {item.versions.map((version) => (
                 <div
                   key={version.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
+                  className="flex flex-wrap items-center justify-between gap-2 border-t border-input/50 pt-3"
                 >
                   <div>
                     <div className="text-sm">

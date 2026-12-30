@@ -1,38 +1,44 @@
 "use client";
 
+import { PageHeading } from "@/components/page-heading";
+import { PartFigure } from "@/components/part-figure";
 import { useLocale } from "@/components/providers";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { TECHNIQUES } from "@/lib/engine/techniques";
+import { FAMILIES } from "@/lib/engine/accents";
+import { TECHNIQUE_MAP } from "@/lib/engine/techniques";
 
 export function GuideWorkbench() {
   const { locale, t } = useLocale();
 
   return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="font-heading text-3xl font-medium tracking-tight">{t.guide}</h1>
-        <p className="mt-2 max-w-3xl text-sm leading-7 text-muted-foreground">
-          {t.guideIntro}
-        </p>
-      </div>
-      <div className="grid gap-4 md:grid-cols-2">
-        {TECHNIQUES.map((technique, index) => (
-          <Card key={technique.id}>
-            <CardHeader>
-              <CardTitle>
-                {index + 1}. {technique.name[locale]}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-2 text-sm leading-7">
-              <p>{technique.summary[locale]}</p>
-              <p className="text-muted-foreground">{technique.when[locale]}</p>
-              <p className="rounded-lg bg-muted/60 p-3 font-mono text-xs">
-                {technique.example[locale]}
-              </p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+    <div className="flex flex-col gap-12">
+      <PageHeading title={t.guide}>{t.guideIntro}</PageHeading>
+      {FAMILIES.map((family) => (
+        <section key={family.id} aria-labelledby={`family-${family.id}`}>
+          <h2
+            id={`family-${family.id}`}
+            className="flex items-center gap-3 text-2xl font-semibold [font-stretch:114%]"
+          >
+            <span className="swatch size-4" style={{ ["--paint" as string]: family.paint }} />
+            {family.name[locale]}
+          </h2>
+          <div className="mt-4 grid gap-x-12 gap-y-8 lg:grid-cols-2">
+            {family.techniques.map((id) => {
+              const technique = TECHNIQUE_MAP[id];
+              return (
+                <article key={id} className="flex flex-col gap-3 sm:flex-row sm:gap-5">
+                  <PartFigure id={id} />
+                  <div className="flex min-w-0 flex-col gap-2 text-[0.9375rem] leading-relaxed">
+                    <h3 className="panel-title">{technique.name[locale]}</h3>
+                    <p>{technique.summary[locale]}</p>
+                    <p className="text-muted-foreground">{technique.when[locale]}</p>
+                    <p className="output">{technique.example[locale]}</p>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }
