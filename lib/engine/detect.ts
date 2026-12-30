@@ -82,6 +82,13 @@ const NOT_A_COMMAND =
 const CODE =
   /\b(?:fonctions?|functions?|scripts?|requetes?|query|queries|program(?:me)?|snippet|code|bug|class)\b.{0,40}\b(?:python|javascript|typescript|java|sql|php|react|html|css|bash|c\+\+|rust)\b|\b(?:python|javascript|typescript|java|sql|php|react|bash|c\+\+|rust)\s+(?:functions?|scripts?|query|queries|program|code|class)\b|\bregex\b/;
 
+/** "Just after", "to the left of", "older than": what ties the items of a logic puzzle together. */
+const RELATION =
+  /\b(?:juste (?:apres|avant)|(?:avant|apres) (?!\d)[a-z]+|a (?:gauche|droite)|a cote d\w*|(?:plus|moins) \w+ que|(?:right|just|immediately) (?:after|before)|(?:before|after) (?!\d)[a-z]+|(?:left|right) of|next to|(?:older|younger|taller|shorter|faster|slower|heavier|earlier|later) than)\b/g;
+const EXCLUSION =
+  /\bn(?:e |')\w+(?: \w+){0,3} (?:pas|ni|jamais)\b|\bmais pas\b|\b(?:is|does|are|do) not\b|n't\b|\bneither\b|\bbut not\b/g;
+const ASKS_WHO_OR_ORDER = /\b(?:qui|quel(?:le)?s?|ordre|who|which|order)\b[^.?!]*[.?!]?\s*$/;
+
 /** Commands that rework a text already written. */
 const REWORK =
   /^(?:reformul|reecri|corrig|resume|synthetis|tradui|paraphras|raccourci|rewrite|summari|translate|rephrase|proofread|shorten)/;
@@ -178,6 +185,10 @@ export function reworksText(task: string): boolean {
   return first !== undefined && REWORK.test(first[0]);
 }
 
+export function asksToTranslate(task: string): boolean {
+  return /\b(?:tradui(?:s|re|sez)|translate)\b/.test(withoutAccents(requestOf(task)));
+}
+
 export function detectTaskKind(task: string): TaskKind {
   const accented = requestOf(task);
   const text = withoutAccents(accented);
@@ -204,6 +215,12 @@ export function detectTaskKind(task: string): TaskKind {
     });
 
   for (const [kind, weight, pattern] of SIGNALS) if (pattern.test(text)) add(kind, weight);
+  // Several conditions, then "who" or "in what order": a puzzle, not a question of knowledge.
+  const relations = text.match(RELATION)?.length ?? 0;
+  const conditions = relations + (text.match(EXCLUSION)?.length ?? 0);
+  const sentences = text.match(/[.;!?](?=\s|$)/g)?.length ?? 0;
+  const puzzle = relations >= 2 && conditions >= 3 && sentences >= 3;
+  if (puzzle && ASKS_WHO_OR_ORDER.test(text) && !namesSource(task)) add("reasoning", 5);
   // "où" asks for a place; without its accent it means "or".
   if (/(?:^|[.,!:\n]\s*|\bd')où(?!\p{L})/u.test(accented)) add("factual", 2);
 

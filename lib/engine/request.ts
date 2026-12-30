@@ -37,6 +37,14 @@ const BETWEEN_LIMITS = new RegExp(
 const ABOUT_THE_ANSWER = /^(?:répond|donne|arrondi|écri|présent|answer|reply|give|round|write|show)/i;
 const GIVES_FACTS: TaskKind[] = ["reasoning", "factual", "extraction"];
 
+const NUMBER_WORDS =
+  "deux|trois|quatre|cinq|six|sept|huit|neuf|dix|douze|quinze|vingt|two|three|four|five|seven|eight|nine|ten|twelve|fifteen|twenty";
+/** "Three slogans", "10 names": how many are wanted. "9 h" or "4 people" is about something else. */
+const COUNT = new RegExp(
+  `(?<![\\p{L}\\d])(?:\\d+|${NUMBER_WORDS})\\s+(?!(?:heures?|jours?|ans|mois|semaines?|minutes?|personnes?|euros?|dollars?|fois|invités|enfants|hours?|days?|years?|months?|weeks?|minutes?|people|persons?|times|guests|children)(?!\\p{L}))\\p{L}{3,}[sx](?!\\p{L})`,
+  "iu",
+);
+
 /** Too many reminders would be a second copy of the task. */
 const MAX_LIMITS = 8;
 
@@ -66,10 +74,13 @@ function outsideQuotes(text: string, split: (masked: string) => string[]): strin
 /** The limits set in the task, one by one, in the user's own words. */
 export function askedLimits(task: string, kind: TaskKind): string[] {
   const request = requestPart(task).replaceAll("’", "'");
+  // With a text to work on in between, the request itself is far from the end: it is said again.
+  const farAway = task.trim().length - request.length > 60;
   const sentences = outsideQuotes(request, (text) => text.split(/(?<=[.!?;])\s+|\n+/));
   const limits = sentences
     .map((sentence) => sentence.trim())
-    .filter((sentence) => LIMIT.test(sentence) && !sentence.endsWith("?"))
+    .filter((sentence) => farAway || LIMIT.test(sentence) || COUNT.test(sentence))
+    .filter((sentence) => !sentence.endsWith("?"))
     .filter((sentence) => !GIVES_FACTS.includes(kind) || ABOUT_THE_ANSWER.test(sentence))
     .flatMap((sentence) => outsideQuotes(sentence, (text) => text.split(BETWEEN_LIMITS)))
     .map((limit) => limit.trim().replace(/[\s.;:,]+$/, ""))

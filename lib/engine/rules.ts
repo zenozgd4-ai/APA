@@ -1,4 +1,4 @@
-import { asksForCode, detectTaskKind, reworksText } from "./detect";
+import { asksForCode, asksToTranslate, detectTaskKind, reworksText } from "./detect";
 import { askedForm } from "./request";
 import { RETIRED_RULES, defaultConstraints } from "./techniques";
 import type { Locale, PromptSpec, TaskKind } from "./types";
@@ -39,16 +39,20 @@ const RULE = {
     fr: "Prenez une position claire à la fin, au lieu d'une liste neutre. Dites sur quoi elle repose et ce qui la ferait changer.",
   },
   leaveBlank: {
-    en: "Do not invent information. If a detail you need is missing or uncertain, leave it to be filled in, for example [date].",
-    fr: "N'inventez aucune information. S'il manque un détail nécessaire ou s'il est incertain, laissez-le à compléter, par exemple [date].",
+    en: "Use only the information given and invent none. If a detail the text cannot do without is missing or uncertain, leave it to be filled in, in square brackets.",
+    fr: "Utilisez seulement les informations données, sans en inventer. S'il manque un détail indispensable ou s'il est incertain, laissez-le à compléter entre crochets.",
   },
   plainWords: {
     en: "Write for the person who will read it: concrete words, short sentences, no filler.",
     fr: "Écrivez pour la personne qui lira : mots concrets, phrases courtes, aucun remplissage.",
   },
   faithful: {
-    en: "Stay true to the text given: add nothing, distort nothing, invent nothing. If you are not sure of a passage, keep it as it is.",
-    fr: "Restez fidèle au texte donné : n'ajoutez, ne déformez et n'inventez rien. Si vous n'êtes pas sûr d'un passage, gardez-le tel quel.",
+    en: "Stay true to the text given: add nothing, distort nothing, invent nothing. If you are not sure of a passage, keep its original idea.",
+    fr: "Restez fidèle au texte donné : n'ajoutez, ne déformez et n'inventez rien. Si vous n'êtes pas sûr d'un passage, gardez son idée d'origine.",
+  },
+  otherLanguage: {
+    en: "Write the whole result in the language asked for. Keep the meaning, the tone, and the figures, and invent nothing. If a word is uncertain, take its most common meaning.",
+    fr: "Écrivez tout le résultat dans la langue demandée. Gardez le sens, le ton et les chiffres, sans rien inventer. Si un mot est incertain, prenez son sens le plus courant.",
   },
   natural: {
     en: "The result must read as if it had been written that way from the start, for its reader.",
@@ -83,8 +87,8 @@ const RULE = {
     fr: "Utilisez toutes les données et conditions de l'énoncé, avec leur unité. N'en inventez pas ; s'il en manque une ou si elle est incertaine, dites-le.",
   },
   checkResult: {
-    en: "Before the final answer, check the result against each condition given.",
-    fr: "Avant la réponse finale, vérifiez le résultat avec chaque condition de l'énoncé.",
+    en: "Before the final answer, work backwards: start from your result and check that it leads to every figure and condition given.",
+    fr: "Avant la réponse finale, refaites le chemin à l'envers : partez de votre résultat et vérifiez qu'il redonne chaque chiffre et chaque condition de l'énoncé.",
   },
 } satisfies Record<string, Wording>;
 
@@ -99,7 +103,9 @@ const RULES_BY_KIND: Record<TaskKind, Wording[]> = {
 };
 
 function rulesOf(spec: PromptSpec, kind: TaskKind): Wording[] {
-  if (kind === "writing" && reworksText(spec.task)) return [RULE.faithful, RULE.natural];
+  if (kind === "writing" && reworksText(spec.task)) {
+    return [asksToTranslate(spec.task) ? RULE.otherLanguage : RULE.faithful, RULE.natural];
+  }
   if (kind === "general") {
     if (asksForCode(spec.task)) return [RULE.realCode, RULE.completeCode];
     // "In one sentence" leaves no room for steps, examples, or a remark.

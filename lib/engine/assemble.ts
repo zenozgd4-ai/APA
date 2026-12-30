@@ -33,6 +33,8 @@ export function assembleSections(spec: PromptSpec, lastStep = false): PromptSect
   };
   const enabled = new Set(spec.techniques);
   const kind = detectTaskKind(spec.task);
+  // What the task asks of its answer is for the last step. The others only prepare it.
+  const preparing = enabled.has("chaining") && !lastStep;
 
   if (enabled.has("role") && spec.role.trim()) {
     add("role", ["role"],section(tx(locale, "Role", "Rôle"), spec.role.trim()));
@@ -132,6 +134,7 @@ export function assembleSections(spec: PromptSpec, lastStep = false): PromptSect
             "Raisonnez étape par étape. Numérotez les étapes et gardez-les courtes : une idée ou un calcul chacune, sans répétition. Donnez ensuite le résultat final.",
           ),
     );
+    if (kind === "reasoning") reasoning.push(startingPoint(spec));
     if (hasFigures(spec)) reasoning.push(exactFigures(locale));
   }
   if (enabled.has("tot")) {
@@ -179,7 +182,7 @@ export function assembleSections(spec: PromptSpec, lastStep = false): PromptSect
 
   if (enabled.has("constraints")) {
     const rules = spec.constraints.map((rule) => rule.trim()).filter(Boolean);
-    const limits = askedLimits(spec.task, kind);
+    const limits = preparing ? [] : askedLimits(spec.task, kind);
     const lists = [
       limits.length > 0 &&
         `${tx(locale, "Asked for in the task, to follow to the letter:", "Demandé dans la tâche, à respecter à la lettre :")}\n${limits.map((limit) => `- ${limit}`).join("\n")}`,
@@ -193,10 +196,23 @@ export function assembleSections(spec: PromptSpec, lastStep = false): PromptSect
   }
 
   if (enabled.has("structured")) {
-    add("structured", ["structured"],section(tx(locale, "Output format", "Format de sortie"), formatInstructions(spec)));
+    add("structured", ["structured"],
+      section(
+        tx(locale, "Output format", "Format de sortie"),
+        preparing ? notesOnly(locale) : formatInstructions(spec),
+      ),
+    );
   }
 
   return blocks;
+}
+
+function notesOnly(locale: Locale): string {
+  return tx(
+    locale,
+    "Give the result of this step only, as short notes, one per line. The length and form the task asks for do not apply to these notes: they come at the end of the chain.",
+    "Donnez seulement le résultat de cette étape, en notes courtes, une par ligne. La longueur et la forme demandées par la tâche ne valent pas pour ces notes : elles viendront à la fin de la chaîne.",
+  );
 }
 
 function sourceInstructions(spec: PromptSpec, count: number): string {
@@ -205,10 +221,20 @@ function sourceInstructions(spec: PromptSpec, count: number): string {
   const lines = [
     tx(
       locale,
-      "Rely on these sources first. Read them to the end: an exception or a condition further down can change the answer. If a point asked for is not in them, say so.",
-      "Appuyez-vous d'abord sur ces sources. Lisez-les jusqu'au bout : une exception ou une condition plus loin peut changer la réponse. Si un point demandé n'y figure pas, dites-le.",
+      "Rely on these sources first. Read them to the end: an exception or a condition further down can change the answer.",
+      "Appuyez-vous d'abord sur ces sources. Lisez-les jusqu'au bout : une exception ou une condition plus loin peut changer la réponse.",
     ),
   ];
+  // For a question on a document, the end of the prompt says it already.
+  if (!answersFromDocuments(spec)) {
+    lines.push(
+      tx(
+        locale,
+        "If a point asked for is not in them, say so.",
+        "Si un point demandé n'y figure pas, dites-le.",
+      ),
+    );
+  }
   if (count > 1) {
     lines.push(
       tx(
@@ -229,6 +255,21 @@ function sourceInstructions(spec: PromptSpec, count: number): string {
     );
   }
   return lines.join(" ");
+}
+
+/** Most wrong results come from the start: a figure misread, or a condition left out. */
+function startingPoint(spec: PromptSpec): string {
+  return hasFigures(spec)
+    ? tx(
+        spec.locale,
+        "Start by saying what each figure stands for: before or after a discount, per unit or in total, per day or per hour.",
+        "Commencez par dire ce que représente chaque chiffre : avant ou après une remise, par unité ou au total, par jour ou par heure.",
+      )
+    : tx(
+        spec.locale,
+        "Start from the strictest condition. Try each possibility against all the conditions, and drop it at the first one it breaks.",
+        "Partez de la condition la plus stricte. Essayez chaque possibilité avec toutes les conditions, et écartez-la dès qu'une n'est pas respectée.",
+      );
 }
 
 /** Numbered steps, as for a sum, filled an analysis and left its conclusion out. */
@@ -274,6 +315,13 @@ function answerPlace(spec: PromptSpec): string {
       "Donnez seulement ce que la tâche demande, dans la forme demandée : ni introduction, ni commentaire, ni rien après.",
     );
   }
+  if (answersFromDocuments(spec)) {
+    return tx(
+      locale,
+      'First note, in one line each, the passages that apply, including an exception or a more recent change. If a calculation is needed, do it next, one operation per line. End with a line starting with "Answer:" that covers every part of the question; for a part the text does not deal with, write that the document does not say.',
+      "Relevez d'abord, en une ligne chacun, les passages qui s'appliquent, y compris une exception ou un changement plus récent. S'il faut un calcul, faites-le ensuite, une opération par ligne. Terminez par une ligne « Réponse : » qui traite chaque partie de la question ; pour une partie que le texte n'aborde pas, écrivez que le document ne le dit pas.",
+    );
+  }
   if (detectTaskKind(spec.task) === "analysis" && spec.techniques.includes("cot")) {
     return tx(
       locale,
@@ -314,6 +362,15 @@ function answerPlace(spec: PromptSpec): string {
     "If it takes a calculation, do that first, one operation per line, and round only the final result.",
     "Si elle demande un calcul, faites-le d'abord, une opération par ligne, et n'arrondissez que le résultat final.",
   )}`;
+}
+
+/** Asked to answer first, models guessed before they had read the exception further down. */
+function answersFromDocuments(spec: PromptSpec): boolean {
+  return (
+    detectTaskKind(spec.task) === "factual" &&
+    spec.techniques.includes("rag") &&
+    spec.documents.some((doc) => doc.body.trim() && !onlyLinks(doc.body))
+  );
 }
 
 /** The steps of a sum are written out even when the answer has a set form. */
@@ -367,8 +424,8 @@ function shapeInstructions(spec: PromptSpec): string {
     case "table":
       return tx(
         locale,
-        "Return a table with clear column headers. One row per item. Add prose outside the table only for a short note if needed.",
-        "Renvoyez un tableau avec des en-têtes clairs. Une ligne par élément. Ajoutez du texte hors tableau seulement pour une courte note si besoin.",
+        "Return a table with clear column headers. One row per item, with precise information of its own in each cell. Add prose outside the table only for a short note if needed.",
+        "Renvoyez un tableau avec des en-têtes clairs. Une ligne par élément, avec dans chaque case une information précise, propre à cette ligne. Ajoutez du texte hors tableau seulement pour une courte note si besoin.",
       );
     case "list":
       return tx(
