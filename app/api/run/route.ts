@@ -23,6 +23,7 @@ export async function POST(request: Request) {
       spec?: PromptSpec;
       prompt?: string;
       own?: { key?: unknown; service?: unknown };
+      zone?: unknown;
     }>(request, MAX_BODY);
     if (!body.spec || typeof body.spec.task !== "string") {
       return Response.json({ error: "invalid spec" }, { status: 400 });
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
       if (limited) return limited;
     }
     try {
-      return Response.json(await runPrompt(body.spec, assembled, own));
+      return Response.json(await runPrompt(body.spec, assembled, { own, zone: body.zone }));
     } catch (cause) {
       if (!(cause instanceof ProviderError)) throw cause;
       // The state of the site's own account is not the visitor's business. A long text is.

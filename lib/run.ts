@@ -19,7 +19,12 @@ export async function requestRun(
   const response = await fetch("/api/run", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ spec, prompt, own: getOwnKey() ?? undefined }),
+    body: JSON.stringify({
+      spec,
+      prompt,
+      own: getOwnKey() ?? undefined,
+      zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    }),
     signal,
   });
   if (!response.ok) {

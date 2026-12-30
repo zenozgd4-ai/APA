@@ -4,6 +4,7 @@ import { tx } from "./engine/text";
 import type { Locale, PromptSpec, RunResult } from "./engine/types";
 import { readPage } from "./page-reader";
 import { activeKey, CLAUDE, pickModels, type ActiveKey } from "./providers";
+import { todayLine } from "./today";
 
 /** A service can refuse a text for its length. Below this, it is for another reason. */
 const LONG_PROMPT = 16_000;
@@ -33,7 +34,7 @@ export function modelStatus(): { live: boolean; provider: string | null } {
 export async function runPrompt(
   spec: PromptSpec,
   assembled: string,
-  own?: ActiveKey,
+  { own, zone }: { own?: ActiveKey; zone?: unknown } = {},
 ): Promise<RunResult> {
   const active = own ?? activeKey();
   if (!active) {
@@ -41,7 +42,8 @@ export async function runPrompt(
   }
 
   const { label } = active.provider;
-  const { prompt, pages } = await addPages(spec, assembled);
+  const { prompt: request, pages } = await addPages(spec, assembled);
+  const prompt = `${todayLine(spec.locale, zone)}\n\n${request}`;
   try {
     const text =
       label === CLAUDE

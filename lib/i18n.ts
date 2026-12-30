@@ -127,8 +127,8 @@ export const copy = {
     guideIntro:
       "Simple prompts ask for the answer directly. Advanced prompts steer how the model thinks.",
     sampleMode: "Sample mode",
-    liveMode: "Live run",
-    ownMode: "Live run with your {service} key",
+    liveMode: "Live run: the AI is also given today's date.",
+    ownMode: "Live run with your {service} key: the AI is also given today's date.",
     keyButton: "Your key",
     keyOf: "{service} key",
     keyTitle: "Your AI key",
@@ -327,8 +327,8 @@ export const copy = {
     guideIntro:
       "Un prompt simple demande la réponse directement. Un prompt avancé oriente la façon dont le modèle raisonne.",
     sampleMode: "Mode exemple",
-    liveMode: "Exécution réelle",
-    ownMode: "Exécution réelle avec votre clé {service}",
+    liveMode: "Exécution réelle : l'IA reçoit aussi la date du jour.",
+    ownMode: "Exécution réelle avec votre clé {service} : l'IA reçoit aussi la date du jour.",
     keyButton: "Votre clé",
     keyOf: "Clé {service}",
     keyTitle: "Votre clé d'IA",
