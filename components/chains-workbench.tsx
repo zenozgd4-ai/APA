@@ -31,15 +31,9 @@ import {
 } from "@/lib/client-store";
 import { requestRun, runErrorText } from "@/lib/run";
 
-/** Each language has its own steps, so switching starts the page afresh. */
-export function ChainsWorkbench() {
-  const { locale } = useLocale();
-  return <Chain key={locale} />;
-}
-
 type Running = { index: number; all: boolean };
 
-function Chain() {
+export function ChainsWorkbench() {
   const { locale, t } = useLocale();
   const spec = useSyncExternalStore(
     subscribeClientStore,
@@ -60,8 +54,20 @@ function Chain() {
   const taskRef = useRef<HTMLTextAreaElement>(null);
   const request = useRef<AbortController | null>(null);
 
-  // Leaving the page stops the steps that have not run yet.
-  useEffect(() => () => request.current?.abort(), []);
+  // Each language has its own steps, so the results of the other one go. The page itself stays:
+  // it opens in English and then changes language, maybe after the visitor has started to type.
+  const [resultsLocale, setResultsLocale] = useState(locale);
+  if (resultsLocale !== locale) {
+    setResultsLocale(locale);
+    setOutputs({});
+    setRunning(null);
+    setError(null);
+    setFinishedId(null);
+    setResetOpen(false);
+  }
+
+  // Leaving the page or changing language stops the steps that have not run yet.
+  useEffect(() => () => request.current?.abort(), [locale]);
 
   const assembled = useMemo(() => assembleChain(spec, steps), [spec, steps]);
   const changed = useMemo(
@@ -110,7 +116,10 @@ function Chain() {
         previous = result.text;
         setOutputs((current) => ({ ...current, [step.id]: result }));
       } catch (cause) {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) {
+          if (request.current === controller) setRunning(null);
+          return;
+        }
         setError({ stepId: step.id, text: runErrorText(cause, t) });
         setRunning(null);
         return;
