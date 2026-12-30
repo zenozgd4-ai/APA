@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { AttachDocument } from "@/components/attach-document";
 import { CopyButton } from "@/components/copy-button";
 import { EngineView } from "@/components/engine-view";
 import { Instruments } from "@/components/instruments";
@@ -58,6 +59,7 @@ export function Studio() {
   const [result, setResult] = useState<RunResult | null>(null);
   const [saveOpen, setSaveOpen] = useState(false);
   const [saveName, setSaveName] = useState("");
+  const [saveError, setSaveError] = useState("");
   const [live, setLive] = useState(false);
   const own = useOwnKey();
 
@@ -108,6 +110,11 @@ export function Studio() {
     }
   }
 
+  function changeSaveOpen(open: boolean) {
+    setSaveOpen(open);
+    setSaveError("");
+  }
+
   function saveVersion() {
     const version = {
       id: createId(),
@@ -117,8 +124,11 @@ export function Studio() {
       score: score.total,
     };
     const next = upsertPrompt(loadLibrary(), saveName || spec.task.slice(0, 42), version);
-    writeLibrary(next);
-    setSaveOpen(false);
+    if (!writeLibrary(next)) {
+      setSaveError(t.storageFull);
+      return;
+    }
+    changeSaveOpen(false);
     setSaveName("");
   }
 
@@ -200,6 +210,7 @@ export function Studio() {
                 {t.applyRecommended}
               </Button>
             </div>
+            <AttachDocument />
           </div>
 
           <div>
@@ -278,7 +289,7 @@ export function Studio() {
         </div>
       </div>
 
-      <Dialog open={saveOpen} onOpenChange={setSaveOpen}>
+      <Dialog open={saveOpen} onOpenChange={changeSaveOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t.save}</DialogTitle>
@@ -290,9 +301,14 @@ export function Studio() {
               value={saveName}
               onChange={(event) => setSaveName(event.target.value)}
             />
+            {saveError ? (
+              <p role="alert" className="text-sm font-medium text-destructive">
+                {saveError}
+              </p>
+            ) : null}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setSaveOpen(false)}>
+            <Button variant="outline" onClick={() => changeSaveOpen(false)}>
               {t.cancel}
             </Button>
             <Button onClick={saveVersion}>{t.saveConfirm}</Button>

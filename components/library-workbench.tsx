@@ -27,7 +27,7 @@ export function LibraryWorkbench() {
   const [error, setError] = useState("");
 
   function persist(next: SavedPrompt[]) {
-    writeLibrary(next);
+    setError(writeLibrary(next) ? "" : t.storageFull);
   }
 
   function restore(item: SavedPrompt, versionId: string) {
@@ -52,7 +52,6 @@ export function LibraryWorkbench() {
       const parsed = JSON.parse(await file.text()) as SavedPrompt[];
       if (!Array.isArray(parsed)) throw new Error("invalid");
       persist(parsed);
-      setError("");
     } catch {
       setError(t.importError);
     }

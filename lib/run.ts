@@ -34,6 +34,7 @@ export function runErrorText(cause: unknown, t: Copy): string {
   const { status, refusal } = cause instanceof RunError ? cause : { status: 0, refusal: "" };
   if (refusal === "key") return t.runKeyRefused;
   if (refusal === "credit") return t.runNoCredit;
+  if (refusal === "long") return t.runTextTooLong;
   if (status === 429) return t.runLimit;
   if (status === 413) return t.runTooLong;
   if (status === 502) return t.runNoAnswer;

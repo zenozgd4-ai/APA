@@ -1,14 +1,15 @@
 import { defaultChain } from "./engine/chain";
 import { localizeSpec } from "./engine/localize";
-import { emptySpec } from "./engine/spec";
-import type { ChainStep, Locale, PromptSpec } from "./engine/types";
-import { loadLibrary, saveLibrary, type SavedPrompt } from "./library";
+import { createId, emptySpec } from "./engine/spec";
+import type { ChainStep, Locale, PromptSpec, SourceDoc } from "./engine/types";
+import { LIBRARY_KEY, loadLibrary, type SavedPrompt } from "./library";
 
 const listeners = new Set<() => void>();
 
 const SERVER_DRAFT = emptySpec("en");
 const SERVER_LIBRARY: SavedPrompt[] = [];
 const SERVER_CHAIN = defaultChain("en");
+const DRAFT_KEY = "apa.studio.draft";
 const CHAIN_KEY = "apa.chain.v1";
 
 type SavedChains = Partial<Record<Locale, ChainStep[]>>;
@@ -16,11 +17,22 @@ type SavedChains = Partial<Record<Locale, ChainStep[]>>;
 let localeCache: Locale = "en";
 let draftRaw: string | null = null;
 let draftCache: PromptSpec = SERVER_DRAFT;
+let draftUnsaved = false;
 let libraryRaw: string | null = null;
 let libraryCache: SavedPrompt[] = SERVER_LIBRARY;
 let chainRaw: string | null = null;
 let chainLocale: Locale | null = null;
 let chainCache: ChainStep[] = SERVER_CHAIN;
+
+/** A browser keeps a few megabytes for each site, which long documents can fill. */
+function store(key: string, value: string): boolean {
+  try {
+    window.localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function emit() {
   listeners.forEach((listener) => listener());
@@ -46,37 +58,24 @@ export function getServerLocale(): Locale {
 }
 
 export function writeLocale(locale: Locale) {
-  window.localStorage.setItem("apa.locale", locale);
+  // Read before the language changes: the draft may be in memory only.
+  const draft = getDraftSnapshot(getLocaleSnapshot());
+  const hasDraft = draftUnsaved || window.localStorage.getItem(DRAFT_KEY) !== null;
+  store("apa.locale", locale);
   localeCache = locale;
-  const raw = window.localStorage.getItem("apa.studio.draft");
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw) as PromptSpec;
-      const next =
-        parsed.locale === "en" || parsed.locale === "fr"
-          ? localizeSpec(parsed, locale)
-          : emptySpec(locale);
-      const serialized = JSON.stringify(next);
-      window.localStorage.setItem("apa.studio.draft", serialized);
-      draftRaw = serialized;
-      draftCache = next;
-    } catch {
-      const next = emptySpec(locale);
-      const serialized = JSON.stringify(next);
-      window.localStorage.setItem("apa.studio.draft", serialized);
-      draftRaw = serialized;
-      draftCache = next;
-    }
-  }
+  if (hasDraft) writeDraft(localizeSpec(draft, locale));
   emit();
 }
 
 export function getDraftSnapshot(locale: Locale): PromptSpec {
-  const raw = window.localStorage.getItem("apa.studio.draft");
-  if (raw === draftRaw && draftCache.locale === locale) {
+  const raw = window.localStorage.getItem(DRAFT_KEY);
+  if (raw === draftRaw && (draftCache.locale === locale || draftUnsaved)) {
+    // While the page changes language, it can still ask for the draft in the old one.
+    if (draftCache.locale !== locale) draftCache = localizeSpec(draftCache, locale);
     return draftCache;
   }
   draftRaw = raw;
+  draftUnsaved = false;
   if (!raw) {
     draftCache = emptySpec(locale);
     return draftCache;
@@ -100,14 +99,31 @@ export function getServerDraft(): PromptSpec {
 
 export function writeDraft(spec: PromptSpec) {
   const raw = JSON.stringify(spec);
-  window.localStorage.setItem("apa.studio.draft", raw);
-  draftRaw = raw;
+  // Without room for it, the draft lives on until the page is closed.
+  draftUnsaved = !store(DRAFT_KEY, raw);
+  draftRaw = draftUnsaved ? window.localStorage.getItem(DRAFT_KEY) : raw;
   draftCache = spec;
   emit();
 }
 
+/**
+ * Adds a source to the draft as it is now: reading a document can take a while. `kept` is false
+ * when the browser had no room to save it.
+ */
+export function addSource(source: Omit<SourceDoc, "id">): { id: string; kept: boolean } {
+  const spec = getDraftSnapshot(getLocaleSnapshot());
+  const id = createId();
+  const filled = spec.documents.filter((doc) => doc.title.trim() || doc.body.trim());
+  writeDraft({
+    ...spec,
+    techniques: Array.from(new Set([...spec.techniques, "rag" as const])),
+    documents: [...filled, { id, ...source }],
+  });
+  return { id, kept: !draftUnsaved };
+}
+
 export function getLibrarySnapshot(): SavedPrompt[] {
-  const raw = window.localStorage.getItem("apa.library.v1");
+  const raw = window.localStorage.getItem(LIBRARY_KEY);
   if (raw === libraryRaw) return libraryCache;
   libraryRaw = raw;
   libraryCache = loadLibrary();
@@ -118,11 +134,13 @@ export function getServerLibrary(): SavedPrompt[] {
   return SERVER_LIBRARY;
 }
 
-export function writeLibrary(items: SavedPrompt[]) {
-  saveLibrary(items);
-  libraryRaw = window.localStorage.getItem("apa.library.v1");
+/** Returns false, and changes nothing, when the browser has no room left. */
+export function writeLibrary(items: SavedPrompt[]): boolean {
+  if (!store(LIBRARY_KEY, JSON.stringify(items))) return false;
+  libraryRaw = window.localStorage.getItem(LIBRARY_KEY);
   libraryCache = items;
   emit();
+  return true;
 }
 
 function isChainStep(value: unknown): value is ChainStep {
@@ -168,6 +186,6 @@ export function writeChain(locale: Locale, steps: ChainStep[] | null) {
   const saved = readChains(window.localStorage.getItem(CHAIN_KEY));
   if (steps) saved[locale] = steps;
   else delete saved[locale];
-  window.localStorage.setItem(CHAIN_KEY, JSON.stringify(saved));
+  store(CHAIN_KEY, JSON.stringify(saved));
   emit();
 }

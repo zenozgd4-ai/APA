@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { AttachDocument, ReadLink, sourceAnchor } from "@/components/attach-document";
 import { useLocale } from "@/components/providers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -80,6 +81,7 @@ export function TechniqueSettings({ spec, update }: { spec: PromptSpec; update: 
             }
           >
             <p className="text-sm text-muted-foreground">{t.sourceNote}</p>
+            <AttachDocument />
             {spec.documents.map((doc, index) => {
               const patch = (change: Partial<typeof doc>) =>
                 update(
@@ -87,7 +89,11 @@ export function TechniqueSettings({ spec, update }: { spec: PromptSpec; update: 
                   spec.documents.map((item) => (item.id === doc.id ? { ...item, ...change } : item)),
                 );
               return (
-                <div key={doc.id} className="grid gap-2 pb-2">
+                <div
+                  key={doc.id}
+                  id={sourceAnchor(doc.id)}
+                  className="grid min-w-0 scroll-mt-24 gap-2 pb-2"
+                >
                   <div className="flex gap-2">
                     <Input
                       aria-label={t.sourceTitle}
@@ -113,7 +119,9 @@ export function TechniqueSettings({ spec, update }: { spec: PromptSpec; update: 
                     value={doc.body}
                     placeholder={t.sourceBody}
                     onChange={(event) => patch({ body: event.target.value })}
+                    className="max-h-72"
                   />
+                  <ReadLink doc={doc} onRead={patch} />
                 </div>
               );
             })}

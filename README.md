@@ -26,7 +26,12 @@ Visitors can use their own key: the key button at the top of each page takes one
 
 For visitors without a key, the site uses its own if there is one, and returns a local sample otherwise. To give the site a key, add one as an environment variable, under any name: the app recognises the service from the key itself, or from a variable name such as `MISTRAL_API_KEY`. It knows OpenAI, Anthropic, Gemini, NVIDIA, OpenRouter, Mistral, Groq, DeepSeek, xAI, Perplexity, Cerebras, Together, and Hugging Face (`lib/providers.ts`). With several keys, the first service in that file is used. For any other service with an OpenAI-compatible API, set `AI_API_KEY` and `AI_BASE_URL`. `AI_MODEL` is optional and picks the model, except for Claude. Without it, the app tries a few models, then asks the service for its list and takes a light one. Redeploy after changing a variable. Every result is marked as a sample or as a real answer, and a call that fails shows an error instead of a sample.
 
-When a source or the task holds a link and Claude is the one answering, it opens the page during a live run: three pages at most, cut to about 10,000 tokens each. Addresses ending in `.pdf` are left out, because their length cannot be capped. The result lists the pages that were read and the ones that were not. Set a monthly spending limit with your AI service: the limits in this app count requests per visitor and per server instance, not money.
+Every model can use links and documents, because the app turns them into text first.
+
+- **Documents**: visitors attach files from their phone or computer: PDF, Word, Excel, PowerPoint, OpenDocument, EPUB, HTML, text, and pictures or scans. They are read in the browser (`lib/documents`), and only their text goes with the prompt. Pictures and scanned pages, 20 at most in one file, go through text recognition in French, English, and Arabic. Its files are copied to `public/ocr` by `scripts/ocr-files.mjs` before each build. Old `.doc`, `.xls`, `.ppt`, and `.rtf` files have to be saved in a recent format first.
+- **Links**: during a live run, the server opens the pages and documents linked in a source or in the task, five at most, and puts their text before the prompt (`lib/page-reader.ts`). "Read the link" does the same ahead of time, through `/api/read`. The server only connects to public addresses, on the usual ports, for 15 seconds and 20 MB at most. The result lists the pages that were read and the ones that were not.
+
+A prompt can hold 340,000 characters, about 100 pages. What does not fit is cut, and the text says so. Set a monthly spending limit with your AI service: the limits in this app count requests per visitor and per server instance, not money.
 
 ## Run locally
 

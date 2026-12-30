@@ -1,3 +1,4 @@
+import type { Reason } from "./documents/error";
 import type { Locale } from "./engine/types";
 
 export const copy = {
@@ -66,9 +67,35 @@ export const copy = {
     sources: "Sources",
     addSource: "Add source",
     sourceTitle: "Source title",
-    sourceBody: "Source text, or the address of the exact page",
+    sourceBody: "Source text, or the address of a page or a document",
     sourceNote:
-      "Paste the useful passage: it works everywhere. When you press Run, a link on its own is opened only if Claude answers: three pages at most, and no PDF files.",
+      "Paste a text or a link, or attach a document. This works with every model: at each run, the site opens the links for it, five at most. Press “Read the link” to see the text now.",
+    attach: "Attach a document",
+    attachNote:
+      "PDF, Word, Excel, PowerPoint, text, photo or scan. The file stays on your device: only its text is added to the sources.",
+    attachReading: "Reading…",
+    attachScan: "Reading picture {page} of {pages}…",
+    attachDone: "Added to the sources: {count} characters.",
+    attachCut: "Too long: only the beginning was added, {count} characters.",
+    attachNotKept: "Your browser has no room to keep it: it will be gone when you close this page.",
+    storageFull:
+      "This browser has no room left for the library. Export it, delete old prompts, then try again.",
+    attachSee: "See the text",
+    readLink: "Read the link",
+    documentProblem: {
+      address: "This address is not valid.",
+      damaged: "This file is damaged or incomplete.",
+      empty: "No text was found in this document.",
+      full: "The sources are full. Remove one, then try again.",
+      image: "Your browser cannot open this picture. Save it as JPG or PNG, then try again.",
+      large: "This document is too large.",
+      legacy: "This is an old file format. Save the document as PDF, .docx, .xlsx or .pptx, then try again.",
+      locked: "This document has a password. Save a copy without one, then try again.",
+      refused:
+        "This site refuses to be read, or the link is not shared. Open it yourself, then paste its text or attach the file.",
+      scan: "This link leads to a picture or a scan. Download it, then attach it: its text will be read on your device.",
+      unsupported: "There is no text to read in this type of file. Try it as a PDF.",
+    } satisfies Record<Reason, string>,
     constraints: "Constraints",
     addConstraint: "Add constraint",
     output: "Output format",
@@ -128,13 +155,16 @@ export const copy = {
       "Your AI service refuses the run: no credit left, or too many requests. Check your account, or wait a little.",
     runError: "The run failed. Try again.",
     runLimit: "Too many runs in one minute. Wait a moment, then try again.",
-    runTooLong: "The prompt is too long to run here (16,000 characters at most). Shorten the sources or the task.",
+    runTooLong: "The prompt is too long to run here (340,000 characters at most, about 100 pages). Shorten the sources or the task.",
+    runTextTooLong:
+      "This AI service does not take a text this long. Keep only the useful passages, or use the key of another service.",
     runNoAnswer: "The AI did not answer. Try again in a moment.",
     sampleResult: "Sample",
     liveResult: "Real answer",
     pagesRead: "Pages read for this answer",
     pagesUnread: "Pages not read",
-    pagesUnreadNote: "To use what they say, open them and paste the useful passage into the source.",
+    pagesUnreadNote:
+      "The site refuses to be read, or the page has no text. Open it yourself, then paste the useful passage or attach the file.",
     prompt: "Prompt",
     copyPrompt: "Copy prompt",
     copyFailed: "Copy blocked",
@@ -233,9 +263,39 @@ export const copy = {
     sources: "Sources",
     addSource: "Ajouter une source",
     sourceTitle: "Titre de la source",
-    sourceBody: "Texte de la source, ou adresse de la page précise",
+    sourceBody: "Texte de la source, ou adresse d'une page ou d'un document",
     sourceNote:
-      "Collez le passage utile : il marche partout. Avec « Exécuter », un simple lien n'est ouvert que si Claude répond : trois pages au plus, et aucun PDF.",
+      "Collez un texte ou un lien, ou joignez un document. Cela marche avec tous les modèles : à chaque exécution, le site ouvre les liens pour eux, cinq au plus. « Lire le lien » montre le texte tout de suite.",
+    attach: "Joindre un document",
+    attachNote:
+      "PDF, Word, Excel, PowerPoint, texte, photo ou scan. Le fichier reste sur votre appareil : seul son texte est ajouté aux sources.",
+    attachReading: "Lecture…",
+    attachScan: "Lecture de l'image {page} sur {pages}…",
+    attachDone: "Ajouté aux sources : {count} caractères.",
+    attachCut: "Trop long : seul le début est ajouté, {count} caractères.",
+    attachNotKept:
+      "Votre navigateur n'a plus de place pour le garder : il disparaîtra à la fermeture de cette page.",
+    storageFull:
+      "Ce navigateur n'a plus de place pour la bibliothèque. Exportez-la, supprimez d'anciens prompts, puis réessayez.",
+    attachSee: "Voir le texte",
+    readLink: "Lire le lien",
+    documentProblem: {
+      address: "Cette adresse n'est pas valable.",
+      damaged: "Ce fichier est abîmé ou incomplet.",
+      empty: "Aucun texte trouvé dans ce document.",
+      full: "Les sources sont pleines. Retirez-en une, puis réessayez.",
+      image:
+        "Votre navigateur ne sait pas ouvrir cette image. Enregistrez-la en JPG ou en PNG, puis réessayez.",
+      large: "Ce document est trop lourd.",
+      legacy:
+        "C'est un ancien format de fichier. Enregistrez le document en PDF, .docx, .xlsx ou .pptx, puis réessayez.",
+      locked:
+        "Ce document est protégé par un mot de passe. Enregistrez une copie sans mot de passe, puis réessayez.",
+      refused:
+        "Ce site refuse la lecture, ou le lien n'est pas partagé. Ouvrez-le vous-même, puis collez son texte ou joignez le fichier.",
+      scan: "Ce lien mène à une image ou à un scan. Téléchargez-le, puis joignez-le : son texte sera lu sur votre appareil.",
+      unsupported: "Ce type de fichier ne contient pas de texte à lire. Essayez en PDF.",
+    } satisfies Record<Reason, string>,
     constraints: "Contraintes",
     addConstraint: "Ajouter une contrainte",
     output: "Format de sortie",
@@ -296,14 +356,16 @@ export const copy = {
       "Votre service d'IA refuse l'exécution : crédit épuisé ou trop de demandes. Vérifiez votre compte, ou attendez un peu.",
     runError: "L'exécution a échoué. Réessayez.",
     runLimit: "Trop d'exécutions en une minute. Attendez un peu, puis réessayez.",
-    runTooLong: "Le prompt est trop long pour être exécuté ici (16 000 caractères au maximum). Raccourcissez les sources ou la tâche.",
+    runTooLong: "Le prompt est trop long pour être exécuté ici (340 000 caractères au maximum, environ 100 pages). Raccourcissez les sources ou la tâche.",
+    runTextTooLong:
+      "Ce service d'IA n'accepte pas un texte aussi long. Gardez seulement les passages utiles, ou utilisez la clé d'un autre service.",
     runNoAnswer: "L'IA n'a pas répondu. Réessayez dans un instant.",
     sampleResult: "Exemple",
     liveResult: "Réponse réelle",
     pagesRead: "Pages lues pour cette réponse",
     pagesUnread: "Pages non lues",
     pagesUnreadNote:
-      "Pour vous appuyer dessus, ouvrez-les et collez le passage utile dans la source.",
+      "Le site refuse la lecture, ou la page n'a pas de texte. Ouvrez-la vous-même, puis collez le passage utile ou joignez le fichier.",
     prompt: "Prompt",
     copyPrompt: "Copier le prompt",
     copyFailed: "Copie bloquée",

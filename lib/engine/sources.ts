@@ -1,4 +1,4 @@
-import type { PromptSpec } from "./types";
+import type { PromptSpec, SourceDoc } from "./types";
 
 /**
  * Tells a source that holds something to read from a list of websites, and finds the pages a live
@@ -53,16 +53,20 @@ export function hasPassage(body: string): boolean {
   return body.trim().length > 0 && !onlyLinks(body);
 }
 
-/** Pages opened for one answer. Each one adds its text to the bill. */
-export const MAX_PAGES = 3;
-/** The page reader refuses longer addresses. */
-const MAX_ADDRESS = 250;
+/** The longest prompt that can be run, in characters: about 100 pages. */
+export const PROMPT_LIMIT = 340_000;
+/** What the sources can take of it, all together. The rest is for the task and the parts. */
+export const SOURCE_ROOM = 300_000;
+/** Pages opened for one answer. */
+export const MAX_PAGES = 5;
+const MAX_ADDRESS = 2_000;
 /** Parts of an address that still lead to a home page: "/fr/", "/index.html". */
 const HOME_PART = /^(?:[a-z]{2}(?:[-_][a-z]{2})?|accueil|home|index)(?:\.\w+)?$/i;
 
 type Found = { text: string; url: URL };
 
-function parseAddress(text: string): URL | null {
+/** A named site on the usual port. Never a bare number, which could be a private machine. */
+export function parseAddress(text: string): URL | null {
   try {
     const url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
     url.hash = "";
@@ -87,9 +91,8 @@ function addressesIn(line: string, short: boolean): Found[] {
   });
 }
 
-/** The text of a page is cut to a set length before it is read. A PDF is not: it can be 600 pages. */
 function canOpen(url: URL): boolean {
-  return !/\.pdf$/i.test(url.pathname) && url.href.length <= MAX_ADDRESS;
+  return url.href.length <= MAX_ADDRESS;
 }
 
 /** How far into the site an address leads. A home page, at 0, seldom holds the answer. */
@@ -108,8 +111,24 @@ export function namesPage(body: string): boolean {
   );
 }
 
+/** The pages a list of links leads to, in its own order. */
+export function linkedPages(body: string): string[] {
+  if (!onlyLinks(body)) return [];
+  const pages = body
+    .split("\n")
+    .flatMap((line) => addressesIn(line, true))
+    .filter(({ url }) => canOpen(url))
+    .map(({ url }) => url.href);
+  return [...new Set(pages)].slice(0, MAX_PAGES);
+}
+
+/** Characters that can still be added to the sources. */
+export function sourceRoom(documents: SourceDoc[]): number {
+  return SOURCE_ROOM - documents.reduce((sum, doc) => sum + doc.body.length, 0);
+}
+
 /** "https://www.insee.fr/" and "insee.fr" are the same page. */
-export function pageKey(address: string): string {
+function pageKey(address: string): string {
   return address
     .replace(/^https?:\/\//i, "")
     .replace(/^www\./i, "")

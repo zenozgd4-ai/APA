@@ -2,7 +2,7 @@ import type { PartId } from "./accents";
 import { detectTaskKind, recommendTechniques } from "./analyze";
 import { ownTask, suggestedRole } from "./optimize";
 import { roleClashes } from "./role";
-import { hasPassage, namesPage, onlyLinks } from "./sources";
+import { hasPassage, namesPage, onlyLinks, PROMPT_LIMIT } from "./sources";
 import { createId } from "./spec";
 import { TECHNIQUES, TECHNIQUE_MAP, defaultConstraints } from "./techniques";
 import { tx } from "./text";
@@ -15,8 +15,6 @@ import type {
   TechniqueId,
 } from "./types";
 
-/** The run endpoint refuses anything longer than this. */
-export const PROMPT_LIMIT = 16_000;
 const LIGHT_TOKENS = 40;
 const HEAVY_TOKENS = 1_500;
 const SPARE_PARTS = 2;
@@ -169,6 +167,11 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
   const task = ownTask(spec.task);
   const words = task.split(/\s+/).filter(Boolean);
   const tokens = Math.ceil(assembled.trim().length / 4);
+  // An attached document is there to be read: its length does not make the instructions heavy.
+  const attached = spec.techniques.includes("rag")
+    ? spec.documents.reduce((sum, doc) => sum + doc.body.trim().length, 0)
+    : 0;
+  const written = tokens - Math.floor(attached / 4);
 
   const checks: ScoreCheck[] = [];
   const repairs = new Map<string, Omit<Repair, "gain">>();
@@ -297,8 +300,8 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
   const linksRepair = {
     title: say("The sources are only links", "Les sources ne sont que des liens"),
     hint: say(
-      "A home page seldom holds the answer, and PDF files are not opened. Give the address of the exact page, or paste the useful passage.",
-      "Une page d'accueil contient rarement la réponse, et les PDF ne sont pas ouverts. Donnez l'adresse de la page précise, ou collez le passage utile.",
+      "A home page seldom holds the answer. Give the address of the exact page or document, or paste the useful passage.",
+      "Une page d'accueil contient rarement la réponse. Donnez l'adresse de la page ou du document précis, ou collez le passage utile.",
     ),
     action: say("Edit the source", "Modifier la source"),
     focus: "field-rag",
@@ -453,12 +456,12 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
         repair: pageOnly ? "passage" : "part:rag",
       },
       () => ({
-        title: say("Paste the useful passage too", "Coller aussi le passage utile"),
+        title: say("Read the link before you run", "Lire le lien avant d'exécuter"),
         hint: say(
-          "Not every model can open this page, and some sites refuse. A pasted passage works everywhere.",
-          "Tous les modèles ne savent pas ouvrir cette page, et certains sites refusent. Un passage collé marche partout.",
+          "Some sites refuse to be read. Press “Read the link” to see what the model will get. Its text then goes with the prompt wherever you copy it.",
+          "Certains sites refusent la lecture. « Lire le lien » montre ce que le modèle recevra. Son texte suit alors le prompt partout où vous le copiez.",
         ),
-        action: say("Paste a passage", "Coller un passage"),
+        action: say("Go to the link", "Aller au lien"),
         focus: "field-rag",
       }),
     );
@@ -474,7 +477,7 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
       id: "size",
       gauge: "load",
       label: say("The length is right", "La longueur est bonne"),
-      passed: tokens >= LIGHT_TOKENS && tokens <= HEAVY_TOKENS,
+      passed: tokens >= LIGHT_TOKENS && written <= HEAVY_TOKENS && assembled.length <= PROMPT_LIMIT,
       weight: 60,
       repair: "size",
     },
@@ -494,8 +497,8 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
             hint:
               assembled.length > PROMPT_LIMIT
                 ? say(
-                    "It is over the run limit of 16,000 characters. Shorten the sources.",
-                    "Il dépasse la limite d'exécution de 16 000 caractères. Raccourcissez les sources.",
+                    "It is over the run limit of 340,000 characters. Shorten the sources.",
+                    "Il dépasse la limite d'exécution de 340 000 caractères. Raccourcissez les sources.",
                   )
                 : say(
                     "Long prompts dilute the task. Keep only the passages it needs.",

@@ -15,22 +15,18 @@ export type SavedPrompt = {
   versions: PromptVersion[];
 };
 
-const KEY = "apa.library.v1";
+export const LIBRARY_KEY = "apa.library.v1";
 
 export function loadLibrary(): SavedPrompt[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = window.localStorage.getItem(KEY);
+    const raw = window.localStorage.getItem(LIBRARY_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as SavedPrompt[];
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
-}
-
-export function saveLibrary(items: SavedPrompt[]): void {
-  window.localStorage.setItem(KEY, JSON.stringify(items));
 }
 
 export function upsertPrompt(
