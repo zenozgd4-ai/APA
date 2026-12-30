@@ -1,15 +1,28 @@
 "use client";
 
 import { FileUp, Link2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { useLocale } from "@/components/providers";
 import { Button } from "@/components/ui/button";
-import { addSource, getDraftSnapshot } from "@/lib/client-store";
+import {
+  addSource,
+  fillSource,
+  getDraftSnapshot,
+  getReadingSnapshot,
+  getServerReading,
+  subscribeClientStore,
+  whileReading,
+} from "@/lib/client-store";
 import { readFile, readLink } from "@/lib/documents/client";
 import { DocumentError } from "@/lib/documents/error";
 import { linkedPages, sourceRoom } from "@/lib/engine/sources";
 import type { SourceDoc } from "@/lib/engine/types";
 import type { Copy } from "@/lib/i18n";
+
+/** True while an attached document is being read, on whichever page it was attached. */
+export function useReading(): boolean {
+  return useSyncExternalStore(subscribeClientStore, getReadingSnapshot, getServerReading);
+}
 
 /** Where a source is shown on the page. */
 export function sourceAnchor(id: string): string {
@@ -72,7 +85,7 @@ export function AttachDocument() {
           const files = [...(event.target.files ?? [])];
           // The same file can then be chosen again.
           event.target.value = "";
-          void attach(files);
+          void whileReading(() => attach(files));
         }}
       />
       <Button
@@ -106,13 +119,7 @@ export function AttachDocument() {
 }
 
 /** Shown under a source that is only a link: puts the text of the page in its place. */
-export function ReadLink({
-  doc,
-  onRead,
-}: {
-  doc: SourceDoc;
-  onRead: (change: Partial<SourceDoc>) => void;
-}) {
+export function ReadLink({ doc }: { doc: SourceDoc }) {
   const { locale, t } = useLocale();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -137,8 +144,8 @@ export function ReadLink({
     const failed = read.filter(({ page }) => !page);
     setProblem(failed.map(({ url, cause }) => `${url} — ${problemText(cause, t)}`).join("\n"));
     if (failed.length === read.length) return;
-    onRead({
-      title: doc.title.trim() || read.find(({ page }) => page?.title)?.page?.title || pages[0],
+    fillSource(doc, {
+      title: read.find(({ page }) => page?.title)?.page?.title || pages[0],
       // The address stays on top, so that the model can cite the page.
       body: read.map(({ url, page }) => (page ? `${url}\n\n${page.text}` : url)).join("\n\n"),
     });

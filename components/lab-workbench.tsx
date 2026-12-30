@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
+import { useReading } from "@/components/attach-document";
 import { CopyButton } from "@/components/copy-button";
 import { PageHeading } from "@/components/page-heading";
 import { useLocale } from "@/components/providers";
@@ -27,6 +28,7 @@ export function LabWorkbench() {
   );
   const [results, setResults] = useState<Record<string, RunResult>>({});
   const [running, setRunning] = useState<string | null>(null);
+  const reading = useReading();
   const [error, setError] = useState<{ id: string; text: string } | null>(null);
 
   const variants = useMemo(() => buildLabVariants(spec), [spec]);
@@ -103,9 +105,9 @@ export function LabWorkbench() {
                 variant="start"
                 className="self-start"
                 onClick={() => runVariant(variant.id, variant.prompt)}
-                disabled={running !== null}
+                disabled={running !== null || reading}
               >
-                {running === variant.id ? t.running : t.run}
+                {running === variant.id ? t.running : reading ? t.runWaits : t.run}
               </Button>
               {error?.id === variant.id ? (
                 <p role="alert" className="text-sm font-medium text-destructive">

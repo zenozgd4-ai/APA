@@ -122,6 +122,44 @@ export function addSource(source: Omit<SourceDoc, "id">): { id: string; kept: bo
   return { id, kept: !draftUnsaved };
 }
 
+/**
+ * Puts the text read from a link in its source. Reading takes a while: whatever was written since
+ * stays, in the rest of the draft and in the source itself.
+ */
+export function fillSource(read: SourceDoc, filled: Omit<SourceDoc, "id">) {
+  const spec = getDraftSnapshot(getLocaleSnapshot());
+  writeDraft({
+    ...spec,
+    documents: spec.documents.map((doc) =>
+      doc.id === read.id && doc.body === read.body
+        ? { ...doc, title: doc.title.trim() || filled.title, body: filled.body }
+        : doc,
+    ),
+  });
+}
+
+/** Documents being read: a run started before the end would go without them. */
+let reading = 0;
+
+export async function whileReading(work: () => Promise<void>) {
+  reading += 1;
+  emit();
+  try {
+    await work();
+  } finally {
+    reading -= 1;
+    emit();
+  }
+}
+
+export function getReadingSnapshot(): boolean {
+  return reading > 0;
+}
+
+export function getServerReading(): boolean {
+  return false;
+}
+
 export function getLibrarySnapshot(): SavedPrompt[] {
   const raw = window.localStorage.getItem(LIBRARY_KEY);
   if (raw === libraryRaw) return libraryCache;

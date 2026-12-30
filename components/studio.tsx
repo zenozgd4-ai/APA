@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { AttachDocument } from "@/components/attach-document";
+import { AttachDocument, useReading } from "@/components/attach-document";
 import { CopyButton } from "@/components/copy-button";
 import { EngineView } from "@/components/engine-view";
 import { Instruments } from "@/components/instruments";
@@ -62,6 +62,7 @@ export function Studio() {
   const [saveError, setSaveError] = useState("");
   const [live, setLive] = useState(false);
   const own = useOwnKey();
+  const reading = useReading();
 
   useEffect(() => {
     fetch("/api/status")
@@ -247,8 +248,8 @@ export function Studio() {
               <Button variant="outline" onClick={() => setSaveOpen(true)}>
                 {t.save}
               </Button>
-              <Button variant="start" onClick={run} disabled={running}>
-                {running ? t.running : t.run}
+              <Button variant="start" onClick={run} disabled={running || reading}>
+                {running ? t.running : reading ? t.runWaits : t.run}
               </Button>
             </div>
           </div>

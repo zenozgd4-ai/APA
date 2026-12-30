@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useReading } from "@/components/attach-document";
 import { CopyButton } from "@/components/copy-button";
 import { PageHeading } from "@/components/page-heading";
 import { useLocale } from "@/components/providers";
@@ -47,6 +48,7 @@ export function ChainsWorkbench() {
   );
   const [outputs, setOutputs] = useState<Record<string, RunResult>>({});
   const [running, setRunning] = useState<Running | null>(null);
+  const reading = useReading();
   /** The step the error belongs to; null when it concerns the task. */
   const [error, setError] = useState<{ stepId: string | null; text: string } | null>(null);
   const [finishedId, setFinishedId] = useState<string | null>(null);
@@ -150,11 +152,13 @@ export function ChainsWorkbench() {
             <Button
               variant="start"
               onClick={() => run(0, true)}
-              disabled={running !== null || assembled.length === 0}
+              disabled={running !== null || reading || assembled.length === 0}
             >
               {running?.all
                 ? `${t.step} ${running.index + 1} / ${assembled.length}…`
-                : t.runAll}
+                : reading
+                  ? t.runWaits
+                  : t.runAll}
             </Button>
             <p role="status" className="text-sm">
               {finishedId && finishedId === lastId ? (
@@ -235,9 +239,9 @@ export function ChainsWorkbench() {
                     variant="outline"
                     className="justify-self-start"
                     onClick={() => run(index, false)}
-                    disabled={running !== null}
+                    disabled={running !== null || reading}
                   >
-                    {running?.index === index ? t.running : t.run}
+                    {running?.index === index ? t.running : reading ? t.runWaits : t.run}
                   </Button>
                   {error?.stepId === step.id ? (
                     <p role="alert" className="text-sm font-medium text-destructive">

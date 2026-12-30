@@ -121,7 +121,7 @@ export function TechniqueSettings({ spec, update }: { spec: PromptSpec; update: 
                     onChange={(event) => patch({ body: event.target.value })}
                     className="max-h-72"
                   />
-                  <ReadLink doc={doc} onRead={patch} />
+                  <ReadLink doc={doc} />
                 </div>
               );
             })}
