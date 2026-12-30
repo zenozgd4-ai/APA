@@ -1,0 +1,466 @@
+import type { PartId } from "./accents";
+import { detectTaskKind, recommendTechniques } from "./analyze";
+import { suggestedRole } from "./optimize";
+import { createId } from "./spec";
+import { TECHNIQUES, TECHNIQUE_MAP, defaultConstraints } from "./techniques";
+import { tx } from "./text";
+import type {
+  GaugeId,
+  PromptScore,
+  PromptSpec,
+  Repair,
+  ScoreCheck,
+  TechniqueId,
+} from "./types";
+
+/** The run endpoint refuses anything longer than this. */
+export const PROMPT_LIMIT = 16_000;
+const LIGHT_TOKENS = 40;
+const HEAVY_TOKENS = 1_500;
+const SPARE_PARTS = 2;
+/** A prompt without a task cannot work, however many parts it has. */
+const NO_TASK_CAP = 20;
+
+const GAUGE_WEIGHT: Record<GaugeId, number> = {
+  clarity: 0.35,
+  assembly: 0.25,
+  reliability: 0.25,
+  load: 0.15,
+};
+
+const ACTION_STEMS = [
+  // English
+  "analy", "answer", "build", "calculat", "check", "choose", "classif", "compar", "comput",
+  "convert", "correct", "creat", "debug", "decid", "defin", "describ", "design", "determin", "draft", "estimat", "evaluat", "explain",
+  "extract", "find", "fix", "generat", "give", "help", "identif", "improv", "interpret", "list", "make", "organi", "outlin", "plan", "predict", "prepar", "propos", "provid", "rank", "recommend",
+  "review", "rewrit", "show", "simplif", "solv", "sort", "suggest", "summari", "teach", "tell", "translat", "writ",
+  // French
+  "aide", "calcule", "chois", "classe", "conço", "concev", "constru", "corrig", "crée", "décri", "donne", "écri",
+  "évalu", "expliqu", "extrai", "extray", "génér", "planifi", "prépar", "rédig", "répond", "résou",
+  "résum", "tradui", "trouv", "vérifi", "amélior", "défini", "détermin", "fais", "faites",
+  "identifi", "indiqu", "montr", "optimis", "organis", "présent", "simplifi", "transform",
+];
+
+const UNKNOWN_RULE = /not know|n't know|unsure|not sure|uncertain|sais pas|pas sûr|incertain/i;
+const INVENTION_RULE = /invent|fabricat|make up|made[- ]up|only from|uniquement|provided|fourni/i;
+
+export type PartState = "working" | "optional" | "empty" | "needed" | "off";
+
+function rules(spec: PromptSpec): string[] {
+  return spec.constraints.map((rule) => rule.trim()).filter(Boolean);
+}
+
+/** A fitted part only works once it has something inside. */
+export function isFilled(spec: PromptSpec, id: PartId): boolean {
+  switch (id) {
+    case "task":
+      return spec.task.trim().length >= 12;
+    case "role":
+      return spec.role.trim().length >= 8;
+    case "rag":
+      return spec.documents.some((doc) => doc.body.trim().length > 20);
+    case "fewShot":
+      return spec.examples.some((example) => example.input.trim() && example.output.trim());
+    case "constraints":
+      return rules(spec).length >= 2;
+    case "structured":
+      return spec.outputFormat !== "free";
+    default:
+      return true;
+  }
+}
+
+export function partStates(spec: PromptSpec): Record<PartId, PartState> {
+  const needed = new Set(recommendTechniques(spec));
+  const states = { task: isFilled(spec, "task") ? "working" : "empty" } as Record<
+    PartId,
+    PartState
+  >;
+  for (const { id } of TECHNIQUES) {
+    if (!spec.techniques.includes(id)) states[id] = needed.has(id) ? "needed" : "off";
+    else if (!isFilled(spec, id)) states[id] = "empty";
+    else states[id] = needed.has(id) ? "working" : "optional";
+  }
+  return states;
+}
+
+type Fix = Pick<Repair, "patch" | "focus">;
+
+/** Fits a part and puts something useful, or an open field, inside it. */
+function fitPart(spec: PromptSpec, id: TechniqueId): Fix {
+  const patch: Partial<PromptSpec> = {
+    techniques: Array.from(new Set([...spec.techniques, id])),
+  };
+  if (isFilled(spec, id)) return { patch };
+  const { locale } = spec;
+  const kind = detectTaskKind(spec.task);
+  switch (id) {
+    case "role":
+      return { patch: { ...patch, role: suggestedRole(kind, locale) }, focus: "field-role" };
+    case "constraints":
+      return { patch: { ...patch, constraints: defaultConstraints(locale) } };
+    case "structured":
+      return {
+        patch: {
+          ...patch,
+          outputFormat: kind === "extraction" || kind === "classification" ? "json" : "markdown",
+        },
+      };
+    case "rag":
+      return {
+        patch: {
+          ...patch,
+          documents: spec.documents.length
+            ? spec.documents
+            : [{ id: createId(), title: "", body: "" }],
+        },
+        focus: "field-rag",
+      };
+    case "fewShot":
+      return {
+        patch: {
+          ...patch,
+          examples: spec.examples.length
+            ? spec.examples
+            : [{ id: createId(), input: "", output: "" }],
+        },
+        focus: "field-fewShot",
+      };
+    default:
+      return { patch };
+  }
+}
+
+function addRule(spec: PromptSpec, rule: string): Fix {
+  return { patch: { constraints: [...rules(spec), rule] } };
+}
+
+export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
+  const { locale } = spec;
+  const say = (en: string, fr: string) => tx(locale, en, fr);
+  const kind = detectTaskKind(spec.task);
+  const states = partStates(spec);
+  const needed = recommendTechniques(spec);
+  const task = spec.task.trim();
+  const words = task.split(/\s+/).filter(Boolean);
+  const tokens = Math.ceil(assembled.trim().length / 4);
+
+  const checks: ScoreCheck[] = [];
+  const repairs = new Map<string, Omit<Repair, "gain">>();
+  const inspect = (check: ScoreCheck, repair: () => Omit<Repair, "id" | "gauge" | "gain">) => {
+    checks.push(check);
+    if (!check.passed && !repairs.has(check.repair)) {
+      repairs.set(check.repair, { id: check.repair, gauge: check.gauge, ...repair() });
+    }
+  };
+
+  /* ---------- Clarity: is the request itself precise? ---------- */
+  const stated = isFilled(spec, "task");
+  inspect(
+    {
+      id: "task",
+      gauge: "clarity",
+      label: say("The task is written", "La tâche est écrite"),
+      passed: stated,
+      weight: stated ? 35 : 75,
+      repair: "task",
+    },
+    () => ({
+      title: say("Write the task", "Écrire la tâche"),
+      hint: say(
+        "The engine cannot start without it. One full sentence is enough.",
+        "Le moteur ne peut pas démarrer sans elle. Une phrase complète suffit.",
+      ),
+      action: say("Write it", "L'écrire"),
+      focus: "task",
+    }),
+  );
+  if (stated) {
+    const lower = task.toLowerCase().split(/[^\p{L}]+/u);
+    inspect(
+      {
+        id: "action",
+        gauge: "clarity",
+        label: say("The task asks for one clear action", "La tâche demande une action claire"),
+        passed:
+          task.includes("?") ||
+          // The verb list covers English and French only.
+          !/\p{Script=Latin}/u.test(task) ||
+          lower.some((word) => ACTION_STEMS.some((stem) => word.startsWith(stem))),
+        weight: 15,
+        repair: "action",
+      },
+      () => ({
+        title: say("Name the action", "Nommer l'action"),
+        hint: say(
+          "Start with a verb such as compare, extract, or write.",
+          "Commencez par un verbe comme comparer, extraire ou rédiger.",
+        ),
+        action: say("Edit the task", "Modifier la tâche"),
+        focus: "task",
+      }),
+    );
+    inspect(
+      {
+        id: "detail",
+        gauge: "clarity",
+        label: say("The task gives details", "La tâche donne des détails"),
+        passed: words.length >= 12 || /\d/.test(task),
+        weight: 25,
+        repair: "detail",
+      },
+      () => ({
+        title: say("Add details to the task", "Préciser la tâche"),
+        hint: say(
+          "Say who it is for, the scope, or the numbers to use.",
+          "Indiquez pour qui, le périmètre ou les chiffres à utiliser.",
+        ),
+        action: say("Edit the task", "Modifier la tâche"),
+        focus: "task",
+      }),
+    );
+  }
+  inspect(
+    {
+      id: "format",
+      gauge: "clarity",
+      label: say("The answer has a set format", "La réponse a un format défini"),
+      passed: spec.techniques.includes("structured") && isFilled(spec, "structured"),
+      weight: 25,
+      repair: "part:structured",
+    },
+    () => ({
+      title: say("Set the answer format", "Définir le format de réponse"),
+      hint: say(
+        "Without a format, each run can come back in a different shape.",
+        "Sans format, chaque exécution peut revenir sous une forme différente.",
+      ),
+      action: say("Set it", "Le définir"),
+      ...fitPart(spec, "structured"),
+    }),
+  );
+
+  /* ---------- Assembly: are the right parts fitted, with something inside? ---------- */
+  for (const { id } of TECHNIQUES) {
+    const state = states[id];
+    const required = needed.includes(id);
+    if (!required && state !== "empty") continue;
+    const name = TECHNIQUE_MAP[id].name[locale];
+    inspect(
+      {
+        id: `part:${id}`,
+        gauge: "assembly",
+        label: say(`${name} works`, `${name} : en marche`),
+        passed: state === "working",
+        weight: required ? 20 : 10,
+        repair: required ? `part:${id}` : `spare:${id}`,
+      },
+      () =>
+        required
+          ? {
+              title:
+                state === "empty"
+                  ? say(`Fill the part: ${name}`, `Remplir la pièce : ${name}`)
+                  : say(`Fit the part: ${name}`, `Monter la pièce : ${name}`),
+              hint:
+                state === "empty"
+                  ? say(
+                      "It is on the shaft but has nothing inside, so it does not turn.",
+                      "Elle est sur l'arbre mais ne contient rien, donc elle ne tourne pas.",
+                    )
+                  : TECHNIQUE_MAP[id].summary[locale],
+              action:
+                state === "empty" ? say("Fill it", "La remplir") : say("Fit it", "La monter"),
+              ...fitPart(spec, id),
+            }
+          : {
+              title: say(`Empty part: ${name}`, `Pièce vide : ${name}`),
+              hint: say(
+                "This task does not need it. Take it off, or fill it in its settings.",
+                "Cette tâche n'en a pas besoin. Retirez-la, ou remplissez-la dans ses réglages.",
+              ),
+              action: say("Take it off", "La retirer"),
+              patch: { techniques: spec.techniques.filter((item) => item !== id) },
+            },
+    );
+  }
+
+  /* ---------- Reliability: what stops the model from making things up? ---------- */
+  const guarded = spec.techniques.includes("constraints") && isFilled(spec, "constraints");
+  const guardRepair = () => ({
+    title: say("Add guardrails", "Ajouter des garde-fous"),
+    hint: say(
+      "Two rules or more: stay with the facts given, and admit what is unknown.",
+      "Au moins deux règles : s'en tenir aux faits fournis et admettre ce qui est inconnu.",
+    ),
+    action: say("Add them", "Les ajouter"),
+    ...fitPart(spec, "constraints"),
+  });
+  inspect(
+    {
+      id: "guard",
+      gauge: "reliability",
+      label: say("Guardrails are in place", "Les garde-fous sont en place"),
+      passed: guarded,
+      weight: 30,
+      repair: "part:constraints",
+    },
+    guardRepair,
+  );
+  inspect(
+    {
+      id: "unknown",
+      gauge: "reliability",
+      label: say("The model may say it does not know", "Le modèle peut dire qu'il ne sait pas"),
+      passed: guarded && rules(spec).some((rule) => UNKNOWN_RULE.test(rule)),
+      weight: 25,
+      repair: guarded ? "rule:unknown" : "part:constraints",
+    },
+    () => ({
+      title: say("Let the model say it does not know", "Autoriser « je ne sais pas »"),
+      hint: say(
+        "Without this rule, the model fills gaps with guesses.",
+        "Sans cette règle, le modèle comble les vides par des suppositions.",
+      ),
+      action: say("Add the rule", "Ajouter la règle"),
+      ...addRule(
+        spec,
+        say("If you are not sure, say: I do not know.", "Si vous n'êtes pas sûr, dites : je ne sais pas."),
+      ),
+    }),
+  );
+  inspect(
+    {
+      id: "invention",
+      gauge: "reliability",
+      label: say("Invention is ruled out", "L'invention est exclue"),
+      passed: guarded && rules(spec).some((rule) => INVENTION_RULE.test(rule)),
+      weight: 25,
+      repair: guarded ? "rule:invention" : "part:constraints",
+    },
+    () => ({
+      title: say("Rule out invention", "Exclure l'invention"),
+      hint: say(
+        "Ban made-up facts, numbers, names, and citations.",
+        "Interdisez les faits, chiffres, noms et citations inventés.",
+      ),
+      action: say("Add the rule", "Ajouter la règle"),
+      ...addRule(
+        spec,
+        say(
+          "Do not invent facts, numbers, names, or citations.",
+          "N'inventez pas de faits, de chiffres, de noms ou de citations.",
+        ),
+      ),
+    }),
+  );
+  if (needed.includes("rag")) {
+    inspect(
+      {
+        id: "sources",
+        gauge: "reliability",
+        label: say("Sources are attached", "Les sources sont jointes"),
+        passed: states.rag === "working",
+        weight: 20,
+        repair: "part:rag",
+      },
+      () => ({ title: "", hint: "", action: "" }),
+    );
+  }
+
+  /* ---------- Load: is the prompt the right size for the job? ---------- */
+  const spare = TECHNIQUES.map(({ id }) => id).filter(
+    (id) => spec.techniques.includes(id) && !needed.includes(id),
+  );
+  inspect(
+    {
+      id: "size",
+      gauge: "load",
+      label: say("The length is right", "La longueur est bonne"),
+      passed: tokens >= LIGHT_TOKENS && tokens <= HEAVY_TOKENS,
+      weight: 60,
+      repair: "size",
+    },
+    () =>
+      tokens < LIGHT_TOKENS
+        ? {
+            title: say("The prompt is too thin", "Le prompt est trop léger"),
+            hint: say(
+              "The model has to guess what you mean. Add details or a part.",
+              "Le modèle doit deviner. Ajoutez des détails ou une pièce.",
+            ),
+            action: say("Edit the task", "Modifier la tâche"),
+            focus: "task",
+          }
+        : {
+            title: say("The prompt is heavy", "Le prompt est lourd"),
+            hint:
+              assembled.length > PROMPT_LIMIT
+                ? say(
+                    "It is over the run limit of 16,000 characters. Shorten the sources.",
+                    "Il dépasse la limite d'exécution de 16 000 caractères. Raccourcissez les sources.",
+                  )
+                : say(
+                    "Long prompts dilute the task. Keep only the passages it needs.",
+                    "Un prompt long dilue la tâche. Gardez seulement les passages utiles.",
+                  ),
+            action: say("Shorten it", "Le raccourcir"),
+            focus: spec.techniques.includes("rag") ? "field-rag" : "task",
+          },
+  );
+  inspect(
+    {
+      id: "spare",
+      gauge: "load",
+      label: say("No surplus parts", "Aucune pièce en trop"),
+      passed: spare.length <= SPARE_PARTS,
+      weight: 40,
+      repair: "spare",
+    },
+    () => ({
+      title: say(
+        `${spare.length} parts are not needed`,
+        `${spare.length} pièces ne sont pas nécessaires`,
+      ),
+      hint: say(
+        "They lengthen the prompt and split the model's attention for this type of task.",
+        "Elles allongent le prompt et dispersent l'attention du modèle pour ce type de tâche.",
+      ),
+      action: say("Take them off", "Les retirer"),
+      patch: { techniques: spec.techniques.filter((id) => needed.includes(id)) },
+    }),
+  );
+
+  const share = (gauge: GaugeId, fixed?: string) => {
+    const own = checks.filter((check) => check.gauge === gauge);
+    const all = own.reduce((sum, check) => sum + check.weight, 0);
+    const earned = own.reduce(
+      (sum, check) => sum + (check.passed || check.repair === fixed ? check.weight : 0),
+      0,
+    );
+    return all ? (earned / all) * 100 : 100;
+  };
+  const ids = Object.keys(GAUGE_WEIGHT) as GaugeId[];
+  const quality = (fixed?: string) =>
+    ids.reduce((sum, id) => sum + share(id, fixed) * GAUGE_WEIGHT[id], 0);
+  const cap = (value: number, hasTask: boolean) =>
+    Math.round(hasTask ? value : Math.min(value, NO_TASK_CAP));
+  const total = cap(quality(), stated);
+
+  return {
+    total,
+    gauges: Object.fromEntries(ids.map((id) => [id, Math.round(share(id))])) as Record<
+      GaugeId,
+      number
+    >,
+    tokens,
+    checks,
+    repairs: Array.from(repairs.values())
+      .map((repair) => ({
+        ...repair,
+        gain: Math.max(0, cap(quality(repair.id), stated || repair.id === "task") - total),
+      }))
+      .sort((a, b) => Number(b.id === "task") - Number(a.id === "task") || b.gain - a.gain),
+    kind,
+  };
+}

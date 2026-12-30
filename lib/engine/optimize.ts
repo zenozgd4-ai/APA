@@ -34,6 +34,10 @@ const ROLE_BY_KIND: Record<TaskKind, Record<Locale, string>> = {
   },
 };
 
+export function suggestedRole(kind: TaskKind, locale: Locale): string {
+  return ROLE_BY_KIND[kind][locale];
+}
+
 export function optimizeSpec(spec: PromptSpec): PromptSpec {
   const kind = detectTaskKind(spec.task);
   const techniques = Array.from(
@@ -51,7 +55,7 @@ export function optimizeSpec(spec: PromptSpec): PromptSpec {
 
   return {
     ...spec,
-    role: spec.role.trim() || ROLE_BY_KIND[kind][spec.locale],
+    role: spec.role.trim() || suggestedRole(kind, spec.locale),
     techniques,
     constraints,
     outputFormat,

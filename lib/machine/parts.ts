@@ -18,6 +18,7 @@ import {
 
 export const SHEET = "#f4f8f2";
 export const ENAMEL = "#cfddd0";
+export const ALARM = "#a93723";
 const TASK_PAINT = "#4d6f65";
 
 type Part = {
@@ -186,18 +187,22 @@ export function partFront(id: PartId, spec: PromptSpec): number {
   return buildPart(id, spec).front;
 }
 
-/** Draws a part. `seat` runs from 0 (loose, unpainted) to 1 (fitted, painted). */
+/**
+ * Draws a part. `paint` runs from 0 (bare metal) to 1 (enamelled). `alarm` turns
+ * the outline red, for a part that is fitted but has nothing inside.
+ */
 export function drawPart(
   ctx: CanvasRenderingContext2D,
   id: PartId,
   spec: PromptSpec,
   place: Placement,
-  seat: number,
+  paint: number,
+  alarm = 0,
 ) {
   const part = buildPart(id, spec);
   const base = partPaint(id);
-  const tint = (paint: string) => mix(ENAMEL, paint, seat);
-  const line = mix("#6d877d", INK, seat);
+  const tint = (color: string) => mix(mix(ENAMEL, SHEET, alarm), color, paint);
+  const line = mix(mix("#6d877d", INK, paint), ALARM, alarm);
   for (const solid of part.solids) {
     drawSolid(ctx, solid, place, tint(solid.paint ?? base), line);
   }

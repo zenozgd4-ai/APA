@@ -1,10 +1,11 @@
 "use client";
 
-import { Check, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { EngineShaft } from "@/components/engine-shaft";
+import { EngineView } from "@/components/engine-view";
+import { Instruments } from "@/components/instruments";
+import { PartsTray } from "@/components/parts-tray";
 import { useLocale } from "@/components/providers";
-import { ScoreDial } from "@/components/score-dial";
+import { Repairs } from "@/components/repairs";
 import { TechniqueSettings } from "@/components/technique-settings";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,12 +20,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { PartId } from "@/lib/engine/accents";
 import { assemblePrompt, assembleSections } from "@/lib/engine/assemble";
-import { kindLabel, recommendTechniques, scorePrompt } from "@/lib/engine/analyze";
+import { kindLabel, recommendTechniques } from "@/lib/engine/analyze";
+import { partStates, scorePrompt } from "@/lib/engine/diagnose";
 import { optimizeSpec, rewriteTask } from "@/lib/engine/optimize";
 import { SAMPLE_TASKS } from "@/lib/engine/samples";
 import { createId, toggleTechnique } from "@/lib/engine/spec";
 import { defaultConstraints } from "@/lib/engine/techniques";
-import type { PromptSpec, RunResult } from "@/lib/engine/types";
+import type { PromptSpec, Repair, RunResult } from "@/lib/engine/types";
 import {
   getDraftSnapshot,
   getServerDraft,
@@ -63,10 +65,22 @@ export function Studio() {
   const assembled = useMemo(() => assemblePrompt(spec), [spec]);
   const score = useMemo(() => scorePrompt(spec, assembled), [spec, assembled]);
   const recommended = useMemo(() => recommendTechniques(spec), [spec]);
-  const met = score.checks.filter((check) => check.passed).length;
+  const states = useMemo(() => partStates(spec), [spec]);
 
   function update<K extends keyof PromptSpec>(key: K, value: PromptSpec[K]) {
     writeDraft({ ...spec, [key]: value });
+  }
+
+  function applyRepair(repair: Repair) {
+    if (repair.patch) writeDraft({ ...spec, ...repair.patch });
+    const { focus } = repair;
+    if (!focus) return;
+    // The field may only appear once the patch has been drawn.
+    window.setTimeout(() => {
+      const field = document.getElementById(focus);
+      field?.scrollIntoView({ block: "center" });
+      field?.focus({ preventScroll: true });
+    }, 50);
   }
 
   async function copyPrompt() {
@@ -120,20 +134,23 @@ export function Studio() {
         <p className="mt-3 text-base text-muted-foreground">{t.subline}</p>
       </div>
 
-      <div className="engine">
-        <div className="gauge">
-          <ScoreDial score={score.total} label={t.score} />
-          <div>
-            <div className="font-semibold">{t.score}</div>
-            <div className="text-sm text-muted-foreground">
-              {met}/{score.checks.length} {t.checksMet}
-            </div>
-          </div>
-        </div>
-        <EngineShaft
+      <div className="engine-room">
+        <EngineView
           spec={spec}
-          running={running}
-          recommended={recommended}
+          states={states}
+          score={score.total}
+          busy={running}
+          active={active}
+          onActive={setActive}
+        />
+        <Instruments score={score} />
+      </div>
+
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <Repairs score={score} onRepair={applyRepair} />
+        <PartsTray
+          spec={spec}
+          states={states}
           active={active}
           onActive={setActive}
           onToggle={(id) => writeDraft(toggleTechnique(spec, id, !spec.techniques.includes(id)))}
@@ -266,30 +283,6 @@ export function Studio() {
                 {section.text}
               </div>
             ))}
-          </div>
-
-          <div className="mt-4">
-            <h2 className="panel-title">{t.checks}</h2>
-            <ul className="mt-3 grid gap-x-8 gap-y-3 sm:grid-cols-2">
-              {score.checks.map((check) => (
-                <li key={check.id} className="flex gap-2.5 text-sm">
-                  {check.passed ? (
-                    <Check className="mt-0.5 size-4 shrink-0" strokeWidth={3} aria-hidden="true" />
-                  ) : (
-                    <X
-                      className="mt-0.5 size-4 shrink-0 text-destructive"
-                      strokeWidth={3}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <div>
-                    <span className={check.passed ? undefined : "font-semibold"}>{check.label}</span>
-                    <span className="sr-only">: {check.passed ? t.passed : t.missing}</span>
-                    {check.passed ? null : <p className="text-muted-foreground">{check.hint}</p>}
-                  </div>
-                </li>
-              ))}
-            </ul>
           </div>
         </div>
       </div>

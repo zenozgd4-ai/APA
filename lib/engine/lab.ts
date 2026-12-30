@@ -1,5 +1,5 @@
 import { assembleNaive, assemblePrompt } from "./assemble";
-import { scorePrompt } from "./analyze";
+import { scorePrompt } from "./diagnose";
 import { optimizeSpec } from "./optimize";
 import { cloneSpec } from "./spec";
 import type { Locale, PromptSpec } from "./types";
