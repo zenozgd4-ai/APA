@@ -186,17 +186,23 @@ export const TECHNIQUE_MAP = Object.fromEntries(
   TECHNIQUES.map((technique) => [technique.id, technique]),
 ) as Record<TechniqueId, Technique>;
 
+/** Older default rules that made models refuse plain questions. Saved prompts may still hold them. */
+export const RETIRED_RULES = [
+  "Répondez uniquement à partir des informations fournies dans ce prompt.",
+  "Answer only from the information provided in this prompt.",
+];
+
 export function defaultConstraints(locale: Locale): string[] {
   if (locale === "fr") {
     return [
-      "Répondez uniquement à partir des informations fournies dans ce prompt.",
+      "Si un texte ou un document est fourni, répondez uniquement à partir de lui. Sinon, utilisez vos connaissances.",
       "N'inventez pas de faits, de chiffres, de noms ou de citations.",
       "Si vous n'êtes pas sûr, dites : je ne sais pas.",
       "Séparez les faits des inférences.",
     ];
   }
   return [
-    "Answer only from the information provided in this prompt.",
+    "If a text or document is provided, answer only from it. Otherwise, use your own knowledge.",
     "Do not invent facts, numbers, names, or citations.",
     "If you are not sure, say: I do not know.",
     "Separate facts from inferences.",

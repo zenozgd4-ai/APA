@@ -69,8 +69,8 @@ export function assembleSections(spec: PromptSpec): PromptSection[] {
       docs.length === 0
         ? tx(
             locale,
-            "No source documents are attached yet. Do not rely on unverified general knowledge.",
-            "Aucun document source n'est encore joint. Ne vous appuyez pas sur des connaissances générales non vérifiées.",
+            "No document is attached. If the task contains the text to use, rely on it. Otherwise, say which document is missing.",
+            "Aucun document n'est joint. Si la tâche contient le texte à utiliser, appuyez-vous dessus. Sinon, dites quel document il manque.",
           )
         : docs
             .map(
@@ -81,11 +81,13 @@ export function assembleSections(spec: PromptSpec): PromptSection[] {
     add("rag", ["rag"],
       section(
         tx(locale, "Retrieved sources", "Sources récupérées"),
-        `${body}\n\n${tx(
-          locale,
-          "Rely on these sources first. Cite the source number for every material claim. If a fact is not in the sources, say so.",
-          "Appuyez-vous d'abord sur ces sources. Citez le numéro de source pour chaque affirmation importante. Si un fait n'y figure pas, dites-le.",
-        )}`,
+        docs.length === 0
+          ? body
+          : `${body}\n\n${tx(
+              locale,
+              "Rely on these sources first. Cite the source number for every material claim. If a fact is not in the sources, say so.",
+              "Appuyez-vous d'abord sur ces sources. Citez le numéro de source pour chaque affirmation importante. Si un fait n'y figure pas, dites-le.",
+            )}`,
       ),
     );
   }

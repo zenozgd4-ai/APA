@@ -1,6 +1,6 @@
-import { detectTaskKind, PARTS_BY_KIND, recommendTechniques } from "./analyze";
+import { detectTaskKind, needsSource, PARTS_BY_KIND, recommendTechniques } from "./analyze";
 import { defaultJsonSchema } from "./spec";
-import { defaultConstraints } from "./techniques";
+import { defaultConstraints, RETIRED_RULES } from "./techniques";
 import type { Locale, PromptSpec, TaskKind } from "./types";
 
 const ROLE_BY_KIND: Record<TaskKind, Record<Locale, string>> = {
@@ -34,13 +34,22 @@ const ROLE_BY_KIND: Record<TaskKind, Record<Locale, string>> = {
   },
 };
 
-export function suggestedRole(kind: TaskKind, locale: Locale): string {
-  return ROLE_BY_KIND[kind][locale];
+/** For a factual question that names no document. */
+const KNOWLEDGE_ROLE: Record<Locale, string> = {
+  en: "You are a reference librarian. You give the exact answer and say what you are not sure of.",
+  fr: "Vous êtes documentaliste. Vous donnez la réponse exacte et signalez ce dont vous n'êtes pas sûr.",
+};
+
+export function suggestedRole(spec: PromptSpec): string {
+  const kind = detectTaskKind(spec.task);
+  const roles = kind === "factual" && !needsSource(spec) ? KNOWLEDGE_ROLE : ROLE_BY_KIND[kind];
+  return roles[spec.locale];
 }
 
 /** The kind of task this prompt was last optimized for, when its role is still ours. */
 function optimizedFor(spec: PromptSpec): TaskKind | undefined {
   const role = spec.role.trim();
+  if (Object.values(KNOWLEDGE_ROLE).includes(role)) return "factual";
   return (Object.keys(ROLE_BY_KIND) as TaskKind[]).find((kind) =>
     Object.values(ROLE_BY_KIND[kind]).includes(role),
   );
@@ -54,7 +63,8 @@ const answersInJson = (kind: TaskKind) => kind === "extraction" || kind === "cla
  */
 function withoutLeftovers(spec: PromptSpec, kind: TaskKind): PromptSpec {
   const before = optimizedFor(spec);
-  if (!before || before === kind) return spec;
+  if (!before) return spec;
+  if (before === kind) return { ...spec, role: "" };
   return {
     ...spec,
     role: "",
@@ -70,10 +80,11 @@ export function optimizeSpec(current: PromptSpec): PromptSpec {
   const techniques = Array.from(
     new Set([...spec.techniques, ...recommendTechniques(spec)]),
   );
+  const defaults = defaultConstraints(spec.locale);
   const constraints =
     spec.constraints.filter((rule) => rule.trim()).length >= 2
-      ? spec.constraints
-      : defaultConstraints(spec.locale);
+      ? spec.constraints.map((rule) => (RETIRED_RULES.includes(rule.trim()) ? defaults[0] : rule))
+      : defaults;
 
   let outputFormat = spec.outputFormat;
   if (answersInJson(kind)) outputFormat = "json";
@@ -82,7 +93,7 @@ export function optimizeSpec(current: PromptSpec): PromptSpec {
 
   return {
     ...spec,
-    role: spec.role.trim() || suggestedRole(kind, spec.locale),
+    role: spec.role.trim() || suggestedRole(spec),
     techniques,
     constraints,
     outputFormat,

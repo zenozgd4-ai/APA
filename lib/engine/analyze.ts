@@ -1,4 +1,4 @@
-import { detectTaskKind } from "./detect";
+import { detectTaskKind, namesSource } from "./detect";
 import { TECHNIQUES } from "./techniques";
 import type { Locale, PromptSpec, TaskKind, TechniqueId } from "./types";
 
@@ -15,6 +15,11 @@ export const PARTS_BY_KIND: Record<TaskKind, TechniqueId[]> = {
   general: [],
 };
 
+/** General knowledge needs no source: asking for one made models refuse to answer. */
+export function needsSource(spec: PromptSpec): boolean {
+  return spec.documents.some((doc) => doc.body.trim()) || namesSource(spec.task);
+}
+
 /**
  * Several paths and repeated attempts are never advised on their own: they made answers about
  * twice as long, and no better. They stay available by hand.
@@ -29,6 +34,7 @@ export function recommendTechniques(spec: PromptSpec): TechniqueId[] {
   ]);
 
   if (spec.documents.some((doc) => doc.body.trim())) recommended.add("rag");
+  else if (!needsSource(spec)) recommended.delete("rag");
   if (spec.task.trim().length > 280) {
     recommended.add("chaining");
   }

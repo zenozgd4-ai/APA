@@ -118,7 +118,7 @@ function fitPart(spec: PromptSpec, id: TechniqueId): Fix {
   const kind = detectTaskKind(spec.task);
   switch (id) {
     case "role":
-      return { patch: { ...patch, role: suggestedRole(kind, locale) }, focus: "field-role" };
+      return { patch: { ...patch, role: suggestedRole(spec) }, focus: "field-role" };
     case "constraints":
       return { patch: { ...patch, constraints: defaultConstraints(locale) } };
     case "structured":
@@ -281,7 +281,7 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
           "Il joue un personnage ou refuse de répondre, alors que cette tâche demande une réponse exacte.",
         ),
         action: say("Use a fitting role", "Mettre un rôle adapté"),
-        patch: { role: suggestedRole(kind, locale) },
+        patch: { role: suggestedRole(spec) },
         focus: "field-role",
       }),
     );

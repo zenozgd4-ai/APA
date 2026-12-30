@@ -39,11 +39,16 @@ const TEXT_KIND =
   "(?:e-?mails?|mails?|courriels?|lettres?|letters?|posts?|articles?|annonces?|discours|speech|poemes?|poems?|chansons?|songs?|histoires?|stor(?:y|ies)|contes?|slogans?|titres?|descriptions?|biograph(?:ie|y)|scenarios?|communiques?|newsletters?|essais?|essays?|dissertations?|tweets?|messages?|invitations?|legendes?|captions?|syntheses?|summar(?:y|ies)|resumes?|cv|journal|dialogues?)";
 /** A figure that measures something: "18,50 €", "60 %", "240 lampes". Not a year or a model name. */
 const QUANTITY =
-  "(?:[€$£]\\s?\\d|\\d+[.,]\\d{1,2}\\b|\\d+,\\s\\d+,\\s\\d+|\\d\\s*(?:%|[€$£]|(?:euros?|dollars?|litres?|liters?|k?m|cm|km\\/h|k?g|h|min|mois|(?!mars\\b)[a-z]{3,}s)\\b))";
+  "(?:[€$£]\\s?\\d|\\d+[.,]\\d{1,2}\\b|\\d+,\\s\\d+,\\s\\d+|\\d\\s*(?:%|[€$£]|(?:euros?|dollars?|litres?|liters?|k?m|cm|km\\/h|k?g|h|min|mois|feet|foot|ft|square|(?!mars\\b)[a-z]{3,}s)\\b))";
 const AMOUNT =
   "(?:benefices?|profits?|totaux|total|couts?|costs?|prix|prices?|montants?|amounts?|marges?|margins?|moyennes?|average|mean|sommes?|sum|soldes?|balance|restes?|remainder|durees?|duration|distances?|vitesses?|speeds?|surfaces?|superficies?|area|perimet(?:re|er)|volumes?|pourcentages?|percentages?|taux|rate|remises?|discounts?|economies?|savings|gains?|pertes?|loss|salaires?|salary|revenus?|income|revenue|recettes?|chiffre d'affaires|turnover|mensualites?|rendement|yield|differences?|quantites?|quantity)";
 /** Two measured figures at least: with one or none there is nothing to work out. */
 const WITH_FIGURES = `^(?=[\\s\\S]*?${QUANTITY}[\\s\\S]*?${QUANTITY})[\\s\\S]*`;
+
+/** "According to the contract", "this report", "attached": the answer is in a given text. */
+const NAMED_SOURCE = new RegExp(
+  `\\b(?:selon|d'apres|according to|based on|que dit|que disent|what does|a partir d\\w*|only from)\\s*(?:[\\w'-]+\\s+){0,3}${SOURCE}\\b|\\b(?:ce|cet|cette|ces|this|these|mon|ma|mes|notre|nos|my|our)\\s+(?:[\\w'-]+\\s+)?${SOURCE}\\b|\\b(?:ci-joint\\w*|attached|fourni(?:e|s|es)?|provided)\\b`,
+);
 
 const COMMANDS: [TaskKind, RegExp][] = [
   [
@@ -126,6 +131,7 @@ const SIGNALS: Signal[] = [
 
   // Neither of these: code, how-to, explanations, ideas.
   ["general", 7, /\b(?:fonctions?|functions?|scripts?|requetes?|query|queries|program(?:me)?|snippet|code|bug|class)\b.{0,40}\b(?:python|javascript|typescript|java|sql|php|react|html|css|bash|c\+\+|rust)\b|\b(?:python|javascript|typescript|java|sql|php|react|bash|c\+\+|rust)\s+(?:functions?|scripts?|query|queries|program|code|class)\b|\bregex\b/],
+  ["general", 3, /\bwhat (?:does|do)\b[^?]*\bmean\b|\b(?:que|qu'est-ce que) (?:signifi|veu(?:t|lent) dire)/],
   ["general", 3, /\b(?:comment|how (?:do|can|to|should)|expliqu\w+|explain|idees?|ideas?)\b/],
 ];
 
@@ -138,6 +144,11 @@ function withoutAccents(text: string): string {
 function requestOf(task: string): string {
   const text = task.normalize("NFC").toLowerCase().replaceAll("’", "'");
   return text.length > 900 ? `${text.slice(0, 500)}\n${text.slice(-300)}` : text;
+}
+
+/** Does the task point to a document the model has to read? */
+export function namesSource(task: string): boolean {
+  return NAMED_SOURCE.test(withoutAccents(requestOf(task)));
 }
 
 export function detectTaskKind(task: string): TaskKind {
