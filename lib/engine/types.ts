@@ -100,4 +100,6 @@ export type RunResult = {
   mode: RunMode;
   provider: string | null;
   text: string;
+  /** Only when the prompt holds links: the pages the model opened, and the ones it did not. */
+  pages?: { read: string[]; unread: string[] };
 };

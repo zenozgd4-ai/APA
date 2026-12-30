@@ -79,6 +79,7 @@ export function TechniqueSettings({ spec, update }: { spec: PromptSpec; update: 
               </Button>
             }
           >
+            <p className="text-sm text-muted-foreground">{t.sourceNote}</p>
             {spec.documents.map((doc, index) => {
               const patch = (change: Partial<typeof doc>) =>
                 update(

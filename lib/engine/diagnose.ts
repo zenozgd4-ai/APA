@@ -2,7 +2,7 @@ import type { PartId } from "./accents";
 import { detectTaskKind, recommendTechniques } from "./analyze";
 import { ownTask, suggestedRole } from "./optimize";
 import { roleClashes } from "./role";
-import { onlyLinks } from "./sources";
+import { hasPassage, namesPage, onlyLinks } from "./sources";
 import { createId } from "./spec";
 import { TECHNIQUES, TECHNIQUE_MAP, defaultConstraints } from "./techniques";
 import { tx } from "./text";
@@ -81,7 +81,9 @@ export function isFilled(spec: PromptSpec, id: PartId): boolean {
     case "role":
       return spec.role.trim().length >= 8;
     case "rag":
-      return spec.documents.some((doc) => doc.body.trim().length > 20 && !onlyLinks(doc.body));
+      return spec.documents.some(
+        (doc) => (doc.body.trim().length > 20 && hasPassage(doc.body)) || namesPage(doc.body),
+      );
     case "fewShot":
       return spec.examples.some((example) => example.input.trim() && example.output.trim());
     case "constraints":
@@ -295,10 +297,10 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
   const linksRepair = {
     title: say("The sources are only links", "Les sources ne sont que des liens"),
     hint: say(
-      "The model cannot open them. Paste the passages or figures the answer needs.",
-      "Le modèle ne peut pas les ouvrir. Collez les passages ou les chiffres utiles à la réponse.",
+      "A home page seldom holds the answer, and PDF files are not opened. Give the address of the exact page, or paste the useful passage.",
+      "Une page d'accueil contient rarement la réponse, et les PDF ne sont pas ouverts. Donnez l'adresse de la page précise, ou collez le passage utile.",
     ),
-    action: say("Paste a passage", "Coller un passage"),
+    action: say("Edit the source", "Modifier la source"),
     focus: "field-rag",
   };
   for (const { id } of TECHNIQUES) {
@@ -439,16 +441,26 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
     }),
   );
   if (needed.includes("rag")) {
+    const pageOnly =
+      states.rag === "working" && !spec.documents.some((doc) => hasPassage(doc.body));
     inspect(
       {
         id: "sources",
         gauge: "reliability",
         label: say("Sources are attached", "Les sources sont jointes"),
-        passed: states.rag === "working",
+        passed: states.rag === "working" && !pageOnly,
         weight: 20,
-        repair: "part:rag",
+        repair: pageOnly ? "passage" : "part:rag",
       },
-      () => ({ title: "", hint: "", action: "" }),
+      () => ({
+        title: say("Paste the useful passage too", "Coller aussi le passage utile"),
+        hint: say(
+          "Claude opens this page when you press Run, if the site allows it. A pasted passage works everywhere.",
+          "Claude ouvre cette page avec « Exécuter », si le site l'accepte. Un passage collé marche partout.",
+        ),
+        action: say("Paste a passage", "Coller un passage"),
+        focus: "field-rag",
+      }),
     );
   }
 

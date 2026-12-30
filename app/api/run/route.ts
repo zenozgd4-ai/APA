@@ -1,7 +1,11 @@
 import { assemblePrompt } from "@/lib/engine/assemble";
+import { pagesToRead } from "@/lib/engine/sources";
 import type { PromptSpec } from "@/lib/engine/types";
 import { ProviderError, runPrompt } from "@/lib/models";
 import { rateLimit, readJsonBody, refuseCrossSite } from "@/lib/request-guard";
+
+/** Runs that open web pages cost more, so fewer are allowed each minute. */
+const PAGE_RUNS = 6;
 
 export async function POST(request: Request) {
   const blocked = refuseCrossSite(request) ?? rateLimit(request);
@@ -18,6 +22,10 @@ export async function POST(request: Request) {
         : assemblePrompt(body.spec);
     if (assembled.length > 16_000) {
       return Response.json({ error: "prompt too long" }, { status: 413 });
+    }
+    if (pagesToRead(body.spec, assembled).open.length > 0) {
+      const refused = rateLimit(request, PAGE_RUNS, "pages");
+      if (refused) return refused;
     }
     const result = await runPrompt(body.spec, assembled);
     return Response.json(result);

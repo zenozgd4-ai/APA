@@ -8,18 +8,25 @@ export function refuseCrossSite(request: Request): Response | null {
   return null;
 }
 
-export function rateLimit(request: Request, limit = 20, windowMs = 60_000): Response | null {
+/** Each `bucket` counts its own requests. */
+export function rateLimit(
+  request: Request,
+  limit = 20,
+  bucket = "run",
+  windowMs = 60_000,
+): Response | null {
   const ip =
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     request.headers.get("x-real-ip") ||
     "local";
+  const id = `${bucket} ${ip}`;
   const now = Date.now();
-  const recent = (hits.get(ip) ?? []).filter((stamp) => now - stamp < windowMs);
+  const recent = (hits.get(id) ?? []).filter((stamp) => now - stamp < windowMs);
   if (recent.length >= limit) {
     return Response.json({ error: "rate limited" }, { status: 429 });
   }
   recent.push(now);
-  hits.set(ip, recent);
+  hits.set(id, recent);
   return null;
 }
 

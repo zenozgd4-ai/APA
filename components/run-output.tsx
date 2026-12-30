@@ -24,6 +24,31 @@ const Answer = lazy(() => import("./answer").catch(() => ({ default: PlainAnswer
 /** JSON and XML are shown as written: their signs are not formatting. */
 const DATA = /^\s*(\{\s*["}]|\[\s*[{"[\]]|<[a-z!?])/i;
 
+/** The pages behind an answer: without this list, a page that failed would go unnoticed. */
+function Pages({ label, note, pages }: { label: string; note?: string; pages: string[] }) {
+  if (pages.length === 0) return null;
+  return (
+    <div className="grid min-w-0 gap-1 text-sm">
+      <h4 className="font-semibold">{label}</h4>
+      <ul className="grid min-w-0 gap-1">
+        {pages.map((page) => (
+          <li key={page} className="min-w-0 break-words">
+            <a
+              className="underline underline-offset-2"
+              href={page}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {page.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+            </a>
+          </li>
+        ))}
+      </ul>
+      {note ? <p className="text-muted-foreground">{note}</p> : null}
+    </div>
+  );
+}
+
 /** A run's answer, always marked as a sample or as a real answer. */
 export function RunOutput({ result, id }: { result: RunResult; id?: string }) {
   const { t } = useLocale();
@@ -46,6 +71,12 @@ export function RunOutput({ result, id }: { result: RunResult; id?: string }) {
           <Answer text={result.text} />
         </Suspense>
       )}
+      <Pages label={t.pagesRead} pages={result.pages?.read ?? []} />
+      <Pages
+        label={t.pagesUnread}
+        note={t.pagesUnreadNote}
+        pages={result.pages?.unread ?? []}
+      />
     </div>
   );
 }

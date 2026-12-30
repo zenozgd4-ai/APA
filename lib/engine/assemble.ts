@@ -89,7 +89,7 @@ export function assembleSections(spec: PromptSpec): PromptSection[] {
     if (sites.length > 0) {
       add("sites", ["rag"],
         section(
-          tx(locale, "Sites for checking", "Sites pour vérifier"),
+          tx(locale, "Pages to consult", "Pages à consulter"),
           `${sites.map((doc) => doc.body.trim()).join("\n\n")}\n\n${siteInstructions(spec)}`,
         ),
       );
@@ -214,21 +214,21 @@ export function assembleSections(spec: PromptSpec): PromptSection[] {
 
 /**
  * Taken for documents, bare addresses made models answer "I do not know": there was nothing in
- * them to read. They serve to check an answer instead, unless the task is about their content.
+ * them to read. The same prompt also goes to tools that cannot open a page, so it covers both.
  */
 function siteInstructions(spec: PromptSpec): string {
   const { locale } = spec;
   if (namesSource(spec.task)) {
     return tx(
       locale,
-      "No passage from these sites is quoted here. If you cannot open them, do not guess what they say: name the passage that is missing.",
-      "Aucun passage de ces sites n'est cité ici. Si vous ne pouvez pas les ouvrir, ne devinez pas leur contenu : dites quel passage il manque.",
+      "If you can open these pages, rely on them and give the page address after each fact taken from it. If you cannot open them, do not guess what they say: name the passage that is missing.",
+      "Si vous pouvez ouvrir ces pages, appuyez-vous dessus et donnez l'adresse de la page après chaque fait qui en vient. Si vous ne pouvez pas les ouvrir, ne devinez pas leur contenu : dites quel passage il manque.",
     );
   }
   return tx(
     locale,
-    'No passage from these sites is quoted here, so they are not provided documents. If you cannot open them, answer from your own knowledge, write "to be checked" after each figure or recent fact, and say which of these sites to check it on.',
-    "Aucun passage de ces sites n'est cité ici : ce ne sont donc pas des documents fournis. Si vous ne pouvez pas les ouvrir, répondez avec vos connaissances, écrivez « à vérifier » après chaque chiffre ou fait récent, et dites sur lequel de ces sites le contrôler.",
+    'These are addresses, not provided documents. If you can open these pages, read them first and give the page address after each fact taken from it. Fill in the rest from your own knowledge: write "to be checked" after each figure or recent fact that does not come from a page you read, and say which of these sites to check it on.',
+    "Ce sont des adresses, pas des documents fournis. Si vous pouvez ouvrir ces pages, lisez-les d'abord et donnez l'adresse de la page après chaque fait qui en vient. Complétez avec vos connaissances : écrivez « à vérifier » après chaque chiffre ou fait récent qui ne vient pas d'une page lue, et dites sur lequel de ces sites le contrôler.",
   );
 }
 

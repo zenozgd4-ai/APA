@@ -24,6 +24,8 @@ The renderer in `lib/machine`, the logo, and the styles were written for this pr
 
 Without a key, runs return a local sample. If `ANTHROPIC_API_KEY` is set, live runs call Claude. Every result is marked as a sample or as a real answer, and a call that fails shows an error instead of a sample.
 
+When a source or the task holds a link, Claude opens the page during a live run: three pages at most, cut to about 10,000 tokens each. Addresses ending in `.pdf` are left out, because their length cannot be capped. The result lists the pages that were read and the ones that were not. Set a monthly spending limit in the Anthropic Console: the limits in this app count requests per visitor and per server instance, not money.
+
 ## Run locally
 
 ```bash
