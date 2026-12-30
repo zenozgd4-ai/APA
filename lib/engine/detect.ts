@@ -132,6 +132,8 @@ const SIGNALS: Signal[] = [
   ["analysis", 3, /^\W*\w+(?:[- ](?:moi|me|nous|us))?\s+(?:une?\s+|l'|la\s+|an?\s+|the\s+)(?:\w+\s+){0,2}(?:(?:etudes?|analyses?) de (?:marche|la concurrence)|market (?:research|study|analysis)|swot)\b/],
   ["analysis", 4, /\b(?:dois-je|devrais-je|devrions-nous|vaut-il mieux|vaut mieux|je devrais|should (?:i|we)|is it worth|vaut(?:-il)? le coup|is .{2,40} better than)\b|(?:^|[.?!:,]\s*)faut-il\b/],
   // "I can't decide between buying and leasing", "help me find out why customers leave".
+  // "Que faire ?" ends a situation to weigh. "Que faire à Lyon ?" asks for ideas.
+  ["analysis", 4, /\b(?:que|quoi|lequel|laquelle|lesquel(?:le)?s) (?:faire|choisir|prendre)\s*\?|\bwhat (?:can|should|do) (?:i|we) do\s*\?|\bwhich (?:one )?(?:to|do i) (?:choose|pick)\s*\?/],
   ["analysis", 4, /\b(?:hesit\w+ entre|torn between|(?:can't|cannot) decide between|deciding between)\b|\b(?:ou|or)\b[^?]*\?[^?]{0,20}\b(?:que (?:me|nous) (?:conseill|recommand)\w+|what (?:do|would) you (?:recommend|suggest|advise))\b/],
   ["analysis", 4, /\b(?:trouver|chercher|comprendre|identifier|find|find out|identify|understand)\s+(?:la |les |the )?(?:root |vraies? |real )?(?:causes?|raisons?|reasons?)\b|\bfind out why\b/],
   ["analysis", 3, /\b(?:une?|an?|l'|the)\s*(?:analy[sz]e|analysis|audit|comparaison|comparison|evaluation|diagnostic|benchmark|comparatif)\b/],

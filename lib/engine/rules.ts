@@ -34,13 +34,21 @@ const RULE = {
     en: "If the request leaves something open, take the most common case and say which in one line, instead of asking questions.",
     fr: "Si la demande laisse un point ouvert, prenez le cas le plus courant et dites-le en une ligne, au lieu de poser des questions.",
   },
+  severalIdeas: {
+    en: "Give several ideas that are really different, each with enough detail to carry it out.",
+    fr: "Donnez plusieurs idées vraiment différentes, chacune avec assez de détails pour la réaliser.",
+  },
   wellChosen: {
     en: "Choose what suits the situation described best, not the first thing that comes to mind.",
     fr: "Choisissez ce qui convient le mieux à la situation décrite, pas la première idée venue.",
   },
-  takeSide: {
-    en: "Take a clear position instead of a neutral list. Say what it rests on, and what would change it.",
-    fr: "Prenez une position claire au lieu d'une liste neutre. Dites sur quoi elle repose et ce qui la ferait changer.",
+  dependsOn: {
+    en: "If the answer depends on something the request does not say, give the answer for each case: “if…, then…”. Otherwise, take a clear position.",
+    fr: "Si la réponse dépend d'un point que la demande ne précise pas, donnez la réponse pour chaque cas : « si…, alors… ». Sinon, prenez une position claire.",
+  },
+  upToDate: {
+    en: "Do not invent any figure, rule, or reference. For a law, a rate, or a price, say that it may have changed and where to check it. If you are not sure of a point, say so in a few words.",
+    fr: "N'inventez ni chiffre, ni règle, ni référence. Pour une loi, un taux ou un prix, dites que cela a pu changer et où le vérifier. Si vous n'êtes pas sûr d'un point, dites-le en quelques mots.",
   },
   leaveBlank: {
     en: "Use only the information given and invent none. If a detail the text cannot do without is missing or uncertain, leave it to be filled in, in square brackets.",
@@ -98,7 +106,7 @@ const RULE = {
 
 const RULES_BY_KIND: Record<TaskKind, Wording[]> = {
   reasoning: [RULE.allGivens, RULE.checkResult],
-  analysis: [RULE.noFalseFact, RULE.concrete, RULE.takeSide],
+  analysis: [RULE.upToDate, RULE.concrete, RULE.dependsOn],
   extraction: [RULE.asWritten, RULE.markMissing],
   classification: [RULE.oneLabel, RULE.mainPoint],
   writing: [RULE.leaveBlank, RULE.plainWords],
@@ -114,9 +122,12 @@ function rulesOf(spec: PromptSpec, kind: TaskKind): Wording[] {
     if (asksForCode(spec.task)) return [RULE.realCode, RULE.completeCode];
     // "In one sentence" leaves no room for steps, examples, or a remark.
     if (askedForm(spec.task) === "own") return [RULE.noFalseFact, RULE.wellChosen];
-    if (hasFigures(spec.task)) {
-      return [RULE.noFalseFact, RULE.goalMet, RULE.concrete, RULE.usualCase];
-    }
+    return [
+      RULE.noFalseFact,
+      ...(hasFigures(spec.task) ? [RULE.goalMet] : []),
+      RULE.concrete,
+      /(?<!\p{L})(?:id[ée]es?|ideas?)(?!\p{L})/iu.test(spec.task) ? RULE.severalIdeas : RULE.usualCase,
+    ];
   }
   return RULES_BY_KIND[kind];
 }

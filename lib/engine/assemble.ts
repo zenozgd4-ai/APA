@@ -1,4 +1,4 @@
-import { detectTaskKind, namesSource } from "./detect";
+import { asksForCode, detectTaskKind, namesSource } from "./detect";
 import { askedForm, askedLanguage, askedLimits, hasFigures } from "./request";
 import { onlyLinks } from "./sources";
 import { tx } from "./text";
@@ -274,14 +274,14 @@ function startingPoint(spec: PromptSpec): string {
 }
 
 /**
- * Numbered steps, as for a sum, filled an analysis and left its conclusion out. A list of parts
- * to write came back as headings, one per part, around an advice nobody could follow.
+ * Numbered steps, as for a sum, filled an analysis and left its conclusion out. Held to two or
+ * three points, models skipped the cause that mattered and picked a side too early.
  */
 function weighing(locale: Locale): string {
   return tx(
     locale,
-    "Say first what decides the matter in this case: two or three points, no more. Then compare the options or the causes on these points, with orders of magnitude, and point out what is uncertain enough to change the answer. Explain it in everyday words, to someone who is not from the trade, unless the request is technical.",
-    "Dites d'abord ce qui est décisif dans ce cas : deux ou trois points, pas plus. Comparez ensuite les options ou les causes sur ces points, avec des ordres de grandeur, et signalez ce qui est assez incertain pour changer la réponse. Expliquez-le avec des mots de tous les jours, à quelqu'un qui n'est pas du métier, sauf si la demande est technique.",
+    "Look first for what would change the answer in this case. Go through every serious option or cause, the most likely first, and say for each one how to recognise it or check it. Explain it in everyday words, to someone who is not from the trade, unless the request is technical.",
+    "Cherchez d'abord ce qui ferait changer la réponse dans ce cas. Passez en revue toutes les options ou les causes sérieuses, la plus probable d'abord, et dites pour chacune comment la reconnaître ou la vérifier. Expliquez-le avec des mots de tous les jours, à quelqu'un qui n'est pas du métier, sauf si la demande est technique.",
   );
 }
 
@@ -337,8 +337,8 @@ function answerPlace(spec: PromptSpec): string {
   if (detectTaskKind(spec.task) === "analysis" && spec.techniques.includes("cot")) {
     return tx(
       locale,
-      'End with a single short part starting with "Conclusion:": it answers each question asked and says what to do, in order. Add nothing after it.',
-      "Terminez par une seule partie courte, qui commence par « Conclusion : » : elle répond à chaque question posée et dit quoi faire, dans l'ordre. N'ajoutez rien après.",
+      'End with a single short part starting with "Conclusion:": it answers each question asked and says what to do, in order, and who can help if need be. Add nothing after it.',
+      "Terminez par une seule partie courte, qui commence par « Conclusion : » : elle répond à chaque question posée et dit quoi faire, dans l'ordre, et qui peut aider si besoin. N'ajoutez rien après.",
     );
   }
   if (REASONING.some((id) => spec.techniques.includes(id))) {
@@ -354,6 +354,14 @@ function answerPlace(spec: PromptSpec): string {
       locale,
       "Start directly with the requested text, ready to copy. Write nothing else, before or after.",
       "Commencez directement par le texte demandé, prêt à copier. N'écrivez rien d'autre, ni avant ni après.",
+    );
+  }
+  // Asked to stop there, models left out the advice that saves a beginner from trouble.
+  if (detectTaskKind(spec.task) === "general" && !asksForCode(spec.task)) {
+    return tx(
+      locale,
+      "Start directly with the answer, with no introduction. Cover the whole request in detail, then add the few tips that prevent the usual mistakes. No closing summary, no offer of further help.",
+      "Commencez directement par la réponse, sans introduction. Traitez toute la demande en détail, puis ajoutez les quelques conseils qui évitent les erreurs courantes. Ni résumé final, ni proposition de suite.",
     );
   }
   const first =
