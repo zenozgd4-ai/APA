@@ -94,14 +94,14 @@ export function askedLimits(task: string, kind: TaskKind): string[] {
 
 /** Said in the language itself: told in French to write in English, small models kept to French. */
 const LANGUAGES: [name: RegExp, order: string][] = [
-  [/anglais|english/, "Write the whole text in English."],
-  [/fran[cç]ais|french/, "Écrivez tout le texte en français."],
-  [/espagnol|spanish/, "Escribe todo el texto en español."],
-  [/allemand|german/, "Schreiben Sie den ganzen Text auf Deutsch."],
-  [/italien|italian/, "Scrivi tutto il testo in italiano."],
-  [/portugais|portuguese/, "Escreva todo o texto em português."],
-  [/n[ée]erlandais|dutch/, "Schrijf de hele tekst in het Nederlands."],
-  [/arabe|arabic/, "اكتب النص كله باللغة العربية."],
+  [/anglais|english/, "Write the text in English."],
+  [/fran[cç]ais|french/, "Écrivez le texte en français."],
+  [/espagnol|spanish/, "Escribe el texto en español."],
+  [/allemand|german/, "Schreiben Sie den Text auf Deutsch."],
+  [/italien|italian/, "Scrivi il testo in italiano."],
+  [/portugais|portuguese/, "Escreva o texto em português."],
+  [/n[ée]erlandais|dutch/, "Schrijf de tekst in het Nederlands."],
+  [/arabe|arabic/, "اكتب النص باللغة العربية."],
 ];
 
 const LANGUAGE = `(${LANGUAGES.map(([name]) => name.source).join("|")})(?!\\p{L})`;

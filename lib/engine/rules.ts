@@ -55,8 +55,8 @@ const RULE = {
     fr: "Restez fidèle au texte donné : n'ajoutez, ne déformez et n'inventez rien. Si vous n'êtes pas sûr d'un passage, gardez son idée d'origine.",
   },
   otherLanguage: {
-    en: "Write the whole result in the language asked for. Keep the meaning, the tone, and the figures, and invent nothing. If a word is uncertain, take its most common meaning.",
-    fr: "Écrivez tout le résultat dans la langue demandée. Gardez le sens, le ton et les chiffres, sans rien inventer. Si un mot est incertain, prenez son sens le plus courant.",
+    en: "Write the result in the language asked for, except for what the task asks to keep as it is. Keep the meaning, the tone, and the figures, and invent nothing. If a word is uncertain, take its most common meaning.",
+    fr: "Écrivez le résultat dans la langue demandée, sauf ce que la tâche demande de garder tel quel. Gardez le sens, le ton et les chiffres, sans rien inventer. Si un mot est incertain, prenez son sens le plus courant.",
   },
   natural: {
     en: "The result must read as if it had been written that way from the start, for its reader.",
