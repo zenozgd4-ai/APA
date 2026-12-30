@@ -1,12 +1,10 @@
 import { PART_ORDER, type PartId } from "@/lib/engine/accents";
 import type { PartState } from "@/lib/engine/diagnose";
-import { TECHNIQUE_MAP } from "@/lib/engine/techniques";
 import type { PromptSpec } from "@/lib/engine/types";
 import { INK, STEEL, mix } from "./draw";
 import {
   ALARM,
   DRAW_ORDER,
-  ENGINE_NAME,
   ENGINE_PARTS,
   Pen,
   WHEEL_APART,
@@ -17,6 +15,7 @@ import {
   drawWheel,
   gearRatio,
   partLook,
+  partNames,
   wheelBox,
   type Box,
   type DrawContext,
@@ -29,9 +28,8 @@ const TRAVEL = 0.42;
 /** A prompt run is short, so the engine turns at least this long for it. */
 const RUN_SECONDS = 5;
 
-const LABELS_FROM = 640;
-const LABEL_ROOM = { left: 88, right: 112 };
-const LABEL_STEP = 35;
+/** Room kept free around the engine, for warnings and thick outlines. */
+const MARGIN = 6;
 
 export type SceneInput = {
   spec: PromptSpec;
@@ -42,6 +40,7 @@ export type SceneInput = {
   on: boolean;
   /** A prompt is being run. */
   busy: boolean;
+  /** Part in focus. The others fade back. */
   active: PartId | null;
 };
 
@@ -52,6 +51,10 @@ type Slot = {
   alarm: number;
   /** 1 when the part is missing, so only its place is drawn. */
   ghost: number;
+  /** 1 when the part is in focus. */
+  lit: number;
+  /** 1 when another part is in focus. */
+  dim: number;
   /** Crank angle the part follows. It stands still while the part is faulty. */
   crank: number;
 };
@@ -85,6 +88,7 @@ export class EngineScene {
   private last = 0;
   private width = 0;
   private height = 0;
+  private tagged = false;
   private visible = true;
   private family = "sans-serif";
   private areas: { id: PartId; box: Box }[] = [];
@@ -97,14 +101,23 @@ export class EngineScene {
     if (!ctx) throw new Error("Canvas is not available");
     this.ctx = ctx;
     for (const id of PART_ORDER) {
-      this.slots.set(id, { paint: 0, alarm: 0, ghost: 0, crank: this.crank });
+      this.slots.set(id, {
+        paint: 0,
+        alarm: 0,
+        ghost: 0,
+        lit: 0,
+        dim: 0,
+        crank: this.crank,
+      });
     }
   }
 
-  resize(width: number, height: number) {
+  /** `tagged` names the part in focus on the canvas, where no list does it. */
+  resize(width: number, height: number, tagged: boolean) {
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     this.width = width;
     this.height = height;
+    this.tagged = tagged;
     this.family = getComputedStyle(this.canvas).fontFamily;
     this.canvas.width = Math.round(width * ratio);
     this.canvas.height = Math.round(height * ratio);
@@ -151,12 +164,15 @@ export class EngineScene {
     return isFaulty(this.input?.states[id] ?? "off");
   }
 
-  private goal(id: PartId): Pick<Slot, "paint" | "alarm" | "ghost"> {
+  private goal(id: PartId): Omit<Slot, "crank"> {
     const state = this.input?.states[id] ?? "off";
+    const active = this.input?.active ?? null;
     return {
       paint: state === "working" || state === "optional" ? 1 : 0,
       alarm: isFaulty(state) ? 1 : 0,
       ghost: state === "needed" ? 1 : 0,
+      lit: active === id ? 1 : 0,
+      dim: active !== null && active !== id ? 1 : 0,
     };
   }
 
@@ -179,7 +195,7 @@ export class EngineScene {
     for (const id of PART_ORDER) {
       const slot = this.slot(id);
       const goal = this.goal(id);
-      for (const key of ["paint", "alarm", "ghost"] as const) {
+      for (const key of ["paint", "alarm", "ghost", "lit", "dim"] as const) {
         const next = slot[key] + (goal[key] - slot[key]) * ease;
         const arrived = Math.abs(goal[key] - next) < 0.004;
         slot[key] = arrived ? goal[key] : next;
@@ -247,24 +263,21 @@ export class EngineScene {
       right = Math.max(right, r + du);
       top = Math.max(top, t + dv);
     }
-    const labelled = width >= LABELS_FROM;
-    const roomLeft = labelled ? LABEL_ROOM.left : 2;
-    const roomRight = labelled ? LABEL_ROOM.right : 2;
     const scale = Math.min(
-      (width - roomLeft - roomRight) / (right - left),
+      (width - MARGIN * 2) / (right - left),
       (height - 8) / (top - bottom),
       1.5,
     );
     const rough = 1 - input.score / 100;
     const shake = this.drive * rough * rough * 3 * Math.sin(this.time * 46);
-    const x = roomLeft + (width - roomLeft - roomRight) / 2 - ((left + right) / 2) * scale;
+    const x = width / 2 - ((left + right) / 2) * scale;
     const y = height / 2 + ((bottom + top) / 2) * scale + shake;
 
     const pen = (id: PartId) => {
       const slot = this.slot(id);
       const [du, dv] = shift(id);
-      const { tint, line } = partLook(slot.paint, slot.alarm);
-      const weight = input.active === id ? 2.4 : scale < 0.62 ? 1.1 : 1.4;
+      const { tint, line } = partLook(slot.paint, slot.alarm, slot.lit, slot.dim);
+      const weight = (scale < 0.62 ? 1.1 : 1.4) + slot.lit;
       return new Pen(ctx, x + du * scale, y - dv * scale, scale, tint, line, weight);
     };
     const context = (id: PartId): DrawContext => ({
@@ -298,8 +311,11 @@ export class EngineScene {
     }
 
     const { score } = input;
+    // The wheel belongs to no technique, so it fades with the rest.
+    const wheelDim = Math.max(...PART_ORDER.map((id) => this.slot(id).dim));
+    const { tint, line } = partLook(1, 0, 0, wheelDim);
     drawWheel(
-      new Pen(ctx, x + wheelAway * scale, y, scale, (color) => color, INK, 1.4),
+      new Pen(ctx, x + wheelAway * scale, y, scale, tint, line, 1.4),
       count,
       this.wheel,
       score >= 80 ? "#2c9a83" : score >= 50 ? "#e6ab2e" : "#d4533a",
@@ -310,88 +326,28 @@ export class EngineScene {
       return [x + (u + du) * scale, y - (v + dv) * scale];
     };
     // Small parts sit on top of large ones, so they are found first.
-    this.areas = PART_ORDER.map((id) => {
-      const [l, b, r, t] = ENGINE_PARTS[id].box(block);
-      const [x0, y1] = toCanvas(id, [l, b]);
-      const [x1, y0] = toCanvas(id, [r, t]);
-      return { id, box: [x0, y0, x1, y1] as Box };
+    this.areas = PART_ORDER.flatMap((id) => {
+      const { box, touch } = ENGINE_PARTS[id];
+      return (touch?.(block) ?? [box(block)]).map(([l, b, r, t]) => {
+        const [x0, y1] = toCanvas(id, [l, b]);
+        const [x1, y0] = toCanvas(id, [r, t]);
+        return { id, box: [x0, y0, x1, y1] as Box };
+      });
     }).sort((a, b) => area(a.box) - area(b.box));
 
-    const anchors = PART_ORDER.map((id) => ({
-      id,
-      side: ENGINE_PARTS[id].label,
-      at: toCanvas(id, ENGINE_PARTS[id].anchor(block, this.slot(id).crank)),
-    }));
-    if (labelled) {
-      this.drawLabels(anchors.filter(({ side }) => side === "left"), "left");
-      this.drawLabels(anchors.filter(({ side }) => side === "right"), "right");
-    }
-    for (const { id, at } of anchors) {
-      if (this.slot(id).alarm > 0.4) this.drawAlarm(at, scale);
-    }
-    if (!labelled && input.active) {
-      const anchor = anchors.find(({ id }) => id === input.active);
-      if (anchor) this.drawTag(anchor.id, anchor.at);
-    }
-  }
-
-  private names(id: PartId): [string, string] {
-    const locale = this.input?.spec.locale ?? "en";
-    const code = id === "task" ? (locale === "fr" ? "Tâche" : "Task") : TECHNIQUE_MAP[id].code;
-    return [code, ENGINE_NAME[id][locale]];
-  }
-
-  /** One column of names, each tied to its part. */
-  private drawLabels(
-    anchors: { id: PartId; at: [number, number] }[],
-    side: "left" | "right",
-  ) {
-    const { ctx, width, height, input } = this;
-    const rows = [...anchors]
-      .sort((a, b) => a.at[1] - b.at[1])
-      .map((anchor) => ({ ...anchor, y: anchor.at[1] }));
-    // Push names apart, then back up if the column runs past the bottom.
-    rows.forEach((row, index) => {
-      const above = rows[index - 1];
-      row.y = Math.max(row.y, above ? above.y + LABEL_STEP : 16);
-    });
-    for (let index = rows.length - 1; index >= 0; index -= 1) {
-      const row = rows[index];
-      const below = rows[index + 1];
-      if (row) row.y = Math.min(row.y, below ? below.y - LABEL_STEP : height - 18);
-    }
-
-    const edge = side === "left" ? 0 : width;
-    const inner = side === "left" ? LABEL_ROOM.left - 4 : width - LABEL_ROOM.right + 4;
-    ctx.textAlign = side === "left" ? "left" : "right";
-    ctx.textBaseline = "alphabetic";
-    for (const { id, at, y } of rows) {
+    const anchor = (id: PartId) =>
+      toCanvas(id, ENGINE_PARTS[id].anchor(block, this.slot(id).crank));
+    for (const id of PART_ORDER) {
       const slot = this.slot(id);
-      const active = input?.active === id;
-      const color = mix(mix("#4f6a60", INK, Math.max(slot.paint, active ? 1 : 0)), ALARM, slot.alarm);
-      ctx.strokeStyle = color;
-      ctx.fillStyle = color;
-      ctx.lineWidth = active ? 1.8 : 1;
-      ctx.beginPath();
-      ctx.moveTo(edge, y + 4.5);
-      ctx.lineTo(inner, y + 4.5);
-      ctx.lineTo(at[0], at[1]);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(at[0], at[1], 2.6, 0, Math.PI * 2);
-      ctx.fill();
-      const [code, name] = this.names(id);
-      ctx.font = `650 13px ${this.family}`;
-      ctx.fillText(code, edge, y);
-      ctx.font = `450 11.5px ${this.family}`;
-      ctx.fillText(name, edge, y + 17);
+      if (slot.alarm > 0.4) this.drawAlarm(anchor(id), scale, 1 - slot.dim * 0.65);
     }
+    if (this.tagged && input.active) this.drawTag(input.active, anchor(input.active));
   }
 
-  /** Name of the part under the finger, where there is no room for a column. */
+  /** Name of the part in focus, where there is no room for a list. */
   private drawTag(id: PartId, [x, y]: [number, number]) {
     const { ctx, width } = this;
-    const text = this.names(id).join(", ");
+    const text = partNames(id, this.input?.spec.locale ?? "en").join(", ");
     ctx.font = `600 13px ${this.family}`;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
@@ -406,12 +362,12 @@ export class EngineScene {
     ctx.fillText(text, left + 8, top + 13.5);
   }
 
-  private drawAlarm([x, y]: [number, number], scale: number) {
+  private drawAlarm([x, y]: [number, number], scale: number, strength: number) {
     const { ctx } = this;
     if (this.drive > 0.05) {
       for (let puff = 0; puff < 3; puff += 1) {
         const life = (this.time * 0.7 + puff / 3) % 1;
-        ctx.globalAlpha = (1 - life) * 0.75 * this.drive;
+        ctx.globalAlpha = (1 - life) * 0.75 * this.drive * strength;
         ctx.beginPath();
         ctx.arc(
           x + Math.sin((life + puff) * 5) * 8 * scale,
@@ -423,8 +379,8 @@ export class EngineScene {
         ctx.fillStyle = mix(STEEL, INK, 0.25);
         ctx.fill();
       }
-      ctx.globalAlpha = 1;
     }
+    ctx.globalAlpha = strength;
     const r = 9;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -433,6 +389,7 @@ export class EngineScene {
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(x - r * 0.13, y - r * 0.55, r * 0.26, r * 0.65);
     ctx.fillRect(x - r * 0.13, y + r * 0.3, r * 0.26, r * 0.26);
+    ctx.globalAlpha = 1;
   }
 }
 

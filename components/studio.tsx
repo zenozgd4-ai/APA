@@ -45,7 +45,9 @@ export function Studio() {
     getServerDraft,
   );
   const taskRef = useRef<HTMLTextAreaElement>(null);
-  const [active, setActive] = useState<PartId | null>(null);
+  const [hovered, setHovered] = useState<PartId | null>(null);
+  const [pinned, setPinned] = useState<PartId | null>(null);
+  const active = hovered ?? pinned;
   const [copied, setCopied] = useState(false);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState("");
@@ -141,7 +143,9 @@ export function Studio() {
           score={score.total}
           busy={running}
           active={active}
-          onActive={setActive}
+          pinned={pinned}
+          onHover={setHovered}
+          onPin={setPinned}
         />
         <Instruments score={score} />
       </div>
@@ -152,7 +156,7 @@ export function Studio() {
           spec={spec}
           states={states}
           active={active}
-          onActive={setActive}
+          onActive={setHovered}
           onToggle={(id) => writeDraft(toggleTechnique(spec, id, !spec.techniques.includes(id)))}
           onTask={() => taskRef.current?.focus()}
         />

@@ -1,4 +1,5 @@
 import { TECHNIQUE_PAINT, type PartId } from "@/lib/engine/accents";
+import { TECHNIQUE_MAP } from "@/lib/engine/techniques";
 import type { Locale, OutputFormat, PromptSpec } from "@/lib/engine/types";
 import {
   COS,
@@ -58,6 +59,27 @@ export const ENGINE_NAME: Record<PartId, Record<Locale, string>> = {
   constraints: { en: "Cylinder head", fr: "Culasse" },
   structured: { en: "Gearbox", fr: "Boîte de vitesses" },
 };
+
+/** Names from the top of the engine to its output. */
+export const NAME_ORDER: PartId[] = [
+  "meta",
+  "tot",
+  "rag",
+  "fewShot",
+  "chaining",
+  "constraints",
+  "cot",
+  "role",
+  "task",
+  "selfConsistency",
+  "structured",
+];
+
+/** Short name of the technique, and the engine part it stands for. */
+export function partNames(id: PartId, locale: Locale): [string, string] {
+  const code = id === "task" ? (locale === "fr" ? "Tâche" : "Task") : TECHNIQUE_MAP[id].code;
+  return [code, ENGINE_NAME[id][locale]];
+}
 
 export function partPaint(id: PartId): string {
   return id === "task" ? TASK_PAINT : TECHNIQUE_PAINT[id];
@@ -592,13 +614,14 @@ type Part = {
   draw: (pen: Pen, context: DrawContext) => void;
   /** Area it covers in the assembled engine. */
   box: (width: number) => Box;
+  /** Areas that answer to the pointer, where `box` would cover another part. */
+  touch?: (width: number) => Box[];
   /** Where the part waits, away from its place, before the engine starts. */
   apart: Uv;
   /** Turn in the assembly, from 0 (first) to 1 (last). */
   turn: number;
-  /** Point its label and its warning are tied to. */
+  /** Point its warning and its name tag are tied to. */
   anchor: (width: number, crank: number) => Uv;
-  label: "left" | "right";
   /** Figure of the part on its own. */
   alone: { count: number; box: Box };
 };
@@ -610,7 +633,6 @@ export const ENGINE_PARTS: Record<PartId, Part> = {
     apart: [0, 0],
     turn: 0,
     anchor: () => [6, -40],
-    label: "left",
     alone: { count: 2, box: [0, -50, 151, DECK] },
   },
   task: {
@@ -619,7 +641,6 @@ export const ENGINE_PARTS: Record<PartId, Part> = {
     apart: [0, -88],
     turn: 0,
     anchor: () => [-22, 0],
-    label: "left",
     alone: { count: 2, box: [2, -34, 136, 34] },
   },
   cot: {
@@ -631,7 +652,6 @@ export const ENGINE_PARTS: Record<PartId, Part> = {
       const count = Math.round((width - 12) / PITCH);
       return [center(count - 1) + 12, pinHeight(count - 1, count, crank) + 2];
     },
-    label: "right",
     alone: { count: 1, box: [center(0) - 23, -14, center(0) + 23, 116] },
   },
   constraints: {
@@ -640,7 +660,6 @@ export const ENGINE_PARTS: Record<PartId, Part> = {
     apart: [0, 72],
     turn: 0.35,
     anchor: (width) => [width + 12, 140],
-    label: "right",
     alone: { count: 2, box: [0, DECK - 4, 151, CAM_AXIS + 6] },
   },
   fewShot: {
@@ -649,7 +668,6 @@ export const ENGINE_PARTS: Record<PartId, Part> = {
     apart: [0, 98],
     turn: 0.5,
     anchor: (width) => [width + 4, CAM_AXIS],
-    label: "right",
     alone: { count: 2, box: [-6, CAM_AXIS - 18, 142, CAM_AXIS + 18] },
   },
   chaining: {
@@ -658,7 +676,6 @@ export const ENGINE_PARTS: Record<PartId, Part> = {
     apart: [-48, 0],
     turn: 0.65,
     anchor: () => [-44, 96],
-    label: "left",
     alone: { count: 1, box: [-50, -16, -14, 103] },
   },
   tot: {
@@ -667,16 +684,19 @@ export const ENGINE_PARTS: Record<PartId, Part> = {
     apart: [0, 122],
     turn: 0.7,
     anchor: (width) => [width - 16, PLENUM + 14],
-    label: "right",
     alone: { count: 3, box: [-4, HEAD_TOP - 2, 202, PLENUM + 18] },
   },
   rag: {
     draw: drawInjection,
     box: (width) => [14, 206, width + 50, 266],
+    // The rail runs under the intake, and only the tank stands beside it.
+    touch: (width) => [
+      [14, 206, width + 14, RAIL + 8],
+      [width + 14, 206, width + 50, 266],
+    ],
     apart: [34, 122],
     turn: 0.8,
     anchor: (width) => [width + 46, 236],
-    label: "right",
     alone: { count: 1, box: [10, 202, 124, 267] },
   },
   meta: {
@@ -685,7 +705,6 @@ export const ENGINE_PARTS: Record<PartId, Part> = {
     apart: [-44, 122],
     turn: 0.9,
     anchor: () => [-72, PLENUM],
-    label: "left",
     alone: { count: 1, box: [-84, PLENUM - 27, 10, PLENUM + 27] },
   },
   selfConsistency: {
@@ -694,7 +713,6 @@ export const ENGINE_PARTS: Record<PartId, Part> = {
     apart: [34, 0],
     turn: 0.55,
     anchor: (width) => [width + 56, 42],
-    label: "right",
     alone: { count: 1, box: [84, -53, 160, 53] },
   },
   structured: {
@@ -703,7 +721,6 @@ export const ENGINE_PARTS: Record<PartId, Part> = {
     apart: [68, 0],
     turn: 0.75,
     anchor: (width) => [width + 190, 22],
-    label: "right",
     alone: { count: 1, box: [152, -64, 295, 48] },
   },
 };
@@ -729,10 +746,12 @@ export const DRAW_ORDER: PartId[] = [
  * Colours of a part. `paint` runs from 0 (bare metal) to 1 (enamelled), and
  * `alarm` turns the outline red, for a part that is empty or missing.
  */
-export function partLook(paint: number, alarm: number) {
+export function partLook(paint: number, alarm: number, lit = 0, dim = 0) {
+  const outline = mix(mix("#6d877d", INK, Math.max(paint, lit)), ALARM, alarm);
   return {
-    tint: (color: string) => mix(mix(ENAMEL, SHEET, alarm), color, paint),
-    line: mix(mix("#6d877d", INK, paint), ALARM, alarm),
+    tint: (color: string) =>
+      mix(mix(mix(ENAMEL, SHEET, alarm), color, paint), ENAMEL, dim * 0.8),
+    line: mix(outline, ENAMEL, dim * 0.68),
   };
 }
 

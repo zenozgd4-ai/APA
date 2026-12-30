@@ -141,10 +141,66 @@
     display: grid;
     gap: 1.75rem;
   }
+  .engine-view {
+    container-type: inline-size;
+    min-width: 0;
+  }
   .engine-stage {
+    display: grid;
     height: clamp(300px, 46vw, 450px);
   }
-  .engine-stage canvas {
+  .engine-picture {
+    min-width: 0;
+    min-height: 0;
+  }
+  .engine-names {
+    display: none;
+  }
+  .engine-name {
+    display: grid;
+    grid-template-columns: 4.75rem 1fr;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+    border-radius: 6px;
+    padding-inline: 0.625rem;
+    font-size: 0.875rem;
+    line-height: 1.2;
+    text-align: start;
+    white-space: nowrap;
+    color: var(--ink-soft);
+    transition: background-color 0.18s;
+  }
+  .engine-name strong {
+    font-weight: 650;
+  }
+  .engine-name:is([data-state="working"], [data-state="optional"]),
+  .engine-name[data-active="true"] {
+    color: var(--ink);
+  }
+  .engine-name:is([data-state="empty"], [data-state="needed"]) {
+    color: var(--oxide-deep);
+  }
+  .engine-name[data-active="true"] {
+    background: var(--sheet);
+  }
+  .engine-name:focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 1px;
+  }
+  /* the names stand beside the engine as soon as both have room */
+  @container (min-width: 540px) {
+    .engine-stage {
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto;
+      gap: 1.25rem;
+    }
+    .engine-names {
+      display: grid;
+      grid-template-rows: repeat(11, minmax(0, 38px));
+      align-content: center;
+    }
+  }
+  .engine-picture canvas {
     display: block;
     width: 100%;
     height: 100%;
@@ -214,7 +270,7 @@
       margin-block: 32px;
     }
   }
-  @media (min-width: 1200px) {
+  @media (min-width: 1280px) {
     .engine-room {
       grid-template-columns: minmax(0, 1fr) 520px;
       align-items: center;
