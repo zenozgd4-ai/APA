@@ -39,7 +39,26 @@ const ACTION_STEMS = [
   "évalu", "expliqu", "extrai", "extray", "génér", "planifi", "prépar", "rédig", "répond", "résou",
   "résum", "tradui", "trouv", "vérifi", "amélior", "défini", "détermin", "fais", "faites",
   "identifi", "indiqu", "montr", "optimis", "organis", "présent", "simplifi", "transform",
+  "reformul", "réécri", "synthétis", "racont", "recommand", "démontr", "récupér", "récupèr", "catégoris", "prioris", "complét", "complèt",
+  // French typed without accents
+  "amelior", "decri", "ecri", "evalue", "genere", "recuper", "redig", "reecri", "repond", "resou", "synthetis", "verifi",
 ];
+
+/** These are also everyday nouns or adjectives, so they only count where a command would stand. */
+const OPENING_ACTION = new RegExp(
+  "(?:^|[.!?:;,\\n]\\s*|(?:please|can you|could you|veuillez|merci de|peux-tu|pouvez-vous|je veux|je voudrais)\\s+)(?:" +
+    [
+      // English
+      "adapt", "add", "advise", "assess", "assign", "audit", "categori[sz]e", "compose", "craft", "deduce", "edit", "get", "group", "imagine", "label", "name",
+      "parse", "prioriti[sz]e", "proofread", "prove", "pull", "put", "rephrase", "research", "shorten", "study", "tag", "turn",
+      // French
+      "adapte[rz]?", "ajoute[rz]?", "attribue[rz]?", "audite[rz]?", "cite[rz]?", "compose[rz]?", "conseille[rz]?", "continue[rz]?", "critique[rz]?",
+      "déduis", "déduire", "diagnostique[rz]?", "dis", "dites", "dresse[rz]?", "[eé]tiquette[rz]?", "[eé]tudie[rz]?", "imagine[rz]?", "invente[rz]?", "mets", "mettez", "mettre",
+      "note[rz]?", "paraphrase[rz]?", "prouve[rz]?", "raccourcis", "raccourcir", "range[rz]?", "recense[rz]?", "regroupe[rz]?", "rel[eè]ve[rz]?", "rep[eè]re[rz]?", "resume[rz]?", "trie[rz]?",
+    ].join("|") +
+    ")(?!\\p{L})",
+  "u",
+);
 
 const UNKNOWN_RULE = /not know|n't know|unsure|not sure|uncertain|sais pas|pas sûr|incertain/i;
 const INVENTION_RULE = /invent|fabricat|make up|made[- ]up|only from|uniquement|provided|fourni/i;
@@ -186,7 +205,8 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
           task.includes("?") ||
           // The verb list covers English and French only.
           !/\p{Script=Latin}/u.test(task) ||
-          lower.some((word) => ACTION_STEMS.some((stem) => word.startsWith(stem))),
+          lower.some((word) => ACTION_STEMS.some((stem) => word.startsWith(stem))) ||
+          OPENING_ACTION.test(task.trim().toLowerCase()),
         weight: 15,
         repair: "action",
       },
