@@ -46,7 +46,7 @@ export const SAMPLE_TASKS: SampleTask[] = [
         locale === "fr"
           ? "Vous êtes un tuteur de mathématiques. Montrez la formule, la substitution, puis le résultat."
           : "You are a math tutor. Show the formula, the substitution, then the result.",
-      techniques: ["role", "cot", "selfConsistency", "constraints", "structured"],
+      techniques: ["role", "cot", "constraints", "structured"],
       outputFormat: "markdown",
     }),
   },
@@ -67,7 +67,7 @@ export const SAMPLE_TASKS: SampleTask[] = [
         locale === "fr"
           ? "Vous êtes macroéconomiste. Analysez séparément les effets à court et à moyen terme."
           : "You are a macroeconomist. Analyze the short-run and medium-run effects separately.",
-      techniques: ["role", "cot", "tot", "constraints", "structured"],
+      techniques: ["role", "cot", "constraints", "structured"],
       outputFormat: "markdown",
     }),
   },

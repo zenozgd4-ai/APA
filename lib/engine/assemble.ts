@@ -48,8 +48,8 @@ export function assembleSections(spec: PromptSpec): PromptSection[] {
         tx(locale, "Meta-prompt", "Méta-prompt"),
         tx(
           locale,
-          "Before the final answer: restate the task in the clearest form, list missing assumptions, then answer using the improved wording.",
-          "Avant la réponse finale : reformulez la tâche le plus clairement possible, listez les hypothèses manquantes, puis répondez selon la formulation améliorée.",
+          "First restate the task to yourself in its clearest form, without writing it. Answer that version. If an assumption matters, state it in one line at the end.",
+          "Reformulez d'abord la tâche pour vous-même, le plus clairement possible, sans l'écrire. Répondez à cette version. Si une hypothèse compte, indiquez-la en une ligne à la fin.",
         ),
       ),
     );
@@ -114,8 +114,8 @@ export function assembleSections(spec: PromptSpec): PromptSection[] {
     reasoning.push(
       tx(
         locale,
-        "Think step by step. Number the steps, explain why each step follows, then give the final result in its own section.",
-        "Raisonnez étape par étape. Numérotez les étapes, expliquez pourquoi chacune suit, puis donnez le résultat final dans une section séparée.",
+        "Think step by step. Number the steps and keep them short: one idea or one calculation each, with no repetition. Then give the final result.",
+        "Raisonnez étape par étape. Numérotez les étapes et gardez-les courtes : une idée ou un calcul chacune, sans répétition. Donnez ensuite le résultat final.",
       ),
     );
   }
@@ -186,7 +186,41 @@ export function assembleSections(spec: PromptSpec): PromptSection[] {
   return blocks;
 }
 
+/**
+ * The answer comes first and stays short. When steps are asked for it comes last instead:
+ * a model that states a result before working it out has to guess it.
+ */
+function answerPlace(spec: PromptSpec): string {
+  const { locale } = spec;
+  if (REASONING.some((id) => spec.techniques.includes(id))) {
+    return tx(
+      locale,
+      'Keep the working short, then end with a line starting with "Answer:" that gives the final answer. Add nothing after it.',
+      "Gardez le raisonnement court, puis terminez par une ligne « Réponse : » qui donne la réponse finale. N'ajoutez rien après.",
+    );
+  }
+  const first = tx(
+    locale,
+    "Start with the final answer, with no introduction. Keep it short: add only what helps to understand or check it.",
+    "Commencez par la réponse finale, sans introduction. Restez court : ajoutez seulement ce qui aide à la comprendre ou à la vérifier.",
+  );
+  // A task with figures may hide a sum, even when it reads like a plain question.
+  const figures = spec.task.match(/\d+/g)?.length ?? 0;
+  if (figures < 2) return first;
+  return `${first} ${tx(
+    locale,
+    "If it takes a calculation, do that first in a few lines.",
+    "Si elle demande un calcul, faites-le d'abord en quelques lignes.",
+  )}`;
+}
+
 function formatInstructions(spec: PromptSpec): string {
+  const shape = shapeInstructions(spec);
+  // Valid JSON has no room for a sentence before or after it.
+  return spec.outputFormat === "json" ? shape : `${answerPlace(spec)}\n${shape}`;
+}
+
+function shapeInstructions(spec: PromptSpec): string {
   const locale = spec.locale;
   switch (spec.outputFormat) {
     case "json":
@@ -204,14 +238,14 @@ function formatInstructions(spec: PromptSpec): string {
     case "list":
       return tx(
         locale,
-        "Return a numbered list. Each item is one complete sentence. Put the conclusion in the last item.",
-        "Renvoyez une liste numérotée. Chaque élément est une phrase complète. Placez la conclusion dans le dernier élément.",
+        "Return a numbered list. Each item is one complete sentence.",
+        "Renvoyez une liste numérotée. Chaque élément est une phrase complète.",
       );
     case "markdown":
       return tx(
         locale,
-        "Return Markdown: a result heading, then sections, then a conclusion. Keep headings short.",
-        "Renvoyez du Markdown : un titre de résultat, puis des sections, puis une conclusion. Gardez des titres courts.",
+        "Write in Markdown. Use short headings only if the answer has several parts.",
+        "Écrivez en Markdown. Mettez des titres courts seulement si la réponse a plusieurs parties.",
       );
     default:
       return tx(locale, "Answer in clear, direct prose.", "Répondez en prose claire et directe.");

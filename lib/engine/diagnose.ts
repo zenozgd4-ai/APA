@@ -1,6 +1,7 @@
 import type { PartId } from "./accents";
 import { detectTaskKind, recommendTechniques } from "./analyze";
 import { suggestedRole } from "./optimize";
+import { roleClashes } from "./role";
 import { createId } from "./spec";
 import { TECHNIQUES, TECHNIQUE_MAP, defaultConstraints } from "./techniques";
 import { tx } from "./text";
@@ -18,6 +19,8 @@ export const PROMPT_LIMIT = 16_000;
 const LIGHT_TOKENS = 40;
 const HEAVY_TOKENS = 1_500;
 const SPARE_PARTS = 2;
+/** These ask for the work several times over, so the answer grows far more than the prompt. */
+const REPEATED_WORK: TechniqueId[] = ["tot", "selfConsistency"];
 /** A prompt without a task cannot work, however many parts it has. */
 const NO_TASK_CAP = 20;
 
@@ -259,6 +262,30 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
       ...fitPart(spec, "structured"),
     }),
   );
+  if (spec.techniques.includes("role") && isFilled(spec, "role")) {
+    const clash = roleClashes(spec.role, task, kind);
+    inspect(
+      {
+        id: "role-fit",
+        gauge: "clarity",
+        label: say("The role suits the task", "Le rôle convient à la tâche"),
+        passed: !clash,
+        // Costs points only when it fails, so a normal role changes nothing.
+        weight: clash ? 60 : 0,
+        repair: "role:clash",
+      },
+      () => ({
+        title: say("The role works against the task", "Le rôle contredit la tâche"),
+        hint: say(
+          "It plays a part or refuses to answer, while this task needs an exact answer.",
+          "Il joue un personnage ou refuse de répondre, alors que cette tâche demande une réponse exacte.",
+        ),
+        action: say("Use a fitting role", "Mettre un rôle adapté"),
+        patch: { role: suggestedRole(kind, locale) },
+        focus: "field-role",
+      }),
+    );
+  }
 
   /* ---------- Assembly: are the right parts fitted, with something inside? ---------- */
   for (const { id } of TECHNIQUES) {
@@ -389,8 +416,9 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
   }
 
   /* ---------- Load: is the prompt the right size for the job? ---------- */
+  const repeated = REPEATED_WORK.filter((id) => spec.techniques.includes(id));
   const spare = TECHNIQUES.map(({ id }) => id).filter(
-    (id) => spec.techniques.includes(id) && !needed.includes(id),
+    (id) => spec.techniques.includes(id) && !needed.includes(id) && !repeated.includes(id),
   );
   inspect(
     {
@@ -447,7 +475,26 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
         "Elles allongent le prompt et dispersent l'attention du modèle pour ce type de tâche.",
       ),
       action: say("Take them off", "Les retirer"),
-      patch: { techniques: spec.techniques.filter((id) => needed.includes(id)) },
+      patch: { techniques: spec.techniques.filter((id) => !spare.includes(id)) },
+    }),
+  );
+  inspect(
+    {
+      id: "effort",
+      gauge: "load",
+      label: say("The work is asked for once", "Le travail est demandé une seule fois"),
+      passed: repeated.length === 0,
+      weight: repeated.length * 100,
+      repair: "effort",
+    },
+    () => ({
+      title: say("The prompt asks for too much work", "Le prompt demande trop de travail"),
+      hint: say(
+        "Several paths or repeated attempts make the answer much longer, rarely better. Keep them for a hard decision.",
+        "Plusieurs pistes ou essais répétés allongent beaucoup la réponse, rarement en mieux. Gardez-les pour une décision difficile.",
+      ),
+      action: say("Take them off", "Les retirer"),
+      patch: { techniques: spec.techniques.filter((id) => !repeated.includes(id)) },
     }),
   );
 

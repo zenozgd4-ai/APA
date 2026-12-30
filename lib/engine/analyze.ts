@@ -4,17 +4,19 @@ import type { Locale, PromptSpec, TaskKind, TechniqueId } from "./types";
 
 export { detectTaskKind };
 
+/**
+ * Several paths and repeated attempts are never advised on their own: they made answers about
+ * twice as long, and no better. They stay available by hand.
+ */
 export function recommendTechniques(spec: PromptSpec): TechniqueId[] {
   const kind = detectTaskKind(spec.task);
   const recommended = new Set<TechniqueId>(["role", "constraints", "structured"]);
 
   if (kind === "reasoning") {
     recommended.add("cot");
-    recommended.add("selfConsistency");
   }
   if (kind === "analysis") {
     recommended.add("cot");
-    recommended.add("tot");
     recommended.add("chaining");
   }
   if (kind === "extraction" || kind === "classification") {
@@ -30,7 +32,6 @@ export function recommendTechniques(spec: PromptSpec): TechniqueId[] {
   }
   if (spec.task.trim().length > 280) {
     recommended.add("chaining");
-    recommended.add("tot");
   }
   if (spec.examples.some((example) => example.input.trim() && example.output.trim())) {
     recommended.add("fewShot");
