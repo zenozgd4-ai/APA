@@ -1,0 +1,129 @@
+import { asksForCode, detectTaskKind, reworksText } from "./detect";
+import { askedForm } from "./request";
+import { RETIRED_RULES, defaultConstraints } from "./techniques";
+import type { Locale, PromptSpec, TaskKind } from "./types";
+
+type Wording = Record<Locale, string>;
+
+const RULE = {
+  stayWithText: {
+    en: "Answer only from the text provided. If a point is not in it, say so in one sentence instead of guessing.",
+    fr: "Répondez uniquement à partir du texte fourni. Si un point n'y figure pas, dites-le en une phrase au lieu de deviner.",
+  },
+  exactAnswer: {
+    en: "Give the exact answer asked for: the name, the date, or the figure with its unit.",
+    fr: "Donnez la réponse exacte demandée : le nom, la date ou le chiffre avec son unité.",
+  },
+  noInvention: {
+    en: "Do not invent facts, figures, names, or quotes. If you are not sure of something, say so where it appears.",
+    fr: "N'inventez ni fait, ni chiffre, ni nom, ni citation. Si vous n'êtes pas sûr d'un point, dites-le à cet endroit.",
+  },
+  noFalseFact: {
+    en: "Do not invent any fact: no made-up figure, reference, or quote. If you are not sure of a point, say so in a few words.",
+    fr: "N'inventez aucun fait : ni chiffre, ni référence, ni citation. Si vous n'êtes pas sûr d'un point, dites-le en quelques mots.",
+  },
+  concrete: {
+    en: "Be concrete: steps, orders of magnitude, and examples that fit the situation described. Leave out advice that would suit anyone.",
+    fr: "Soyez concret : étapes, ordres de grandeur et exemples adaptés à la situation décrite. Écartez les conseils valables pour tout le monde.",
+  },
+  usualCase: {
+    en: "If the request leaves something open, take the most common case and say which in one line, instead of asking questions.",
+    fr: "Si la demande laisse un point ouvert, prenez le cas le plus courant et dites-le en une ligne, au lieu de poser des questions.",
+  },
+  wellChosen: {
+    en: "Choose what suits the situation described best, not the first thing that comes to mind.",
+    fr: "Choisissez ce qui convient le mieux à la situation décrite, pas la première idée venue.",
+  },
+  takeSide: {
+    en: "Take a clear position at the end instead of a neutral list. Say what it rests on, and what would change it.",
+    fr: "Prenez une position claire à la fin, au lieu d'une liste neutre. Dites sur quoi elle repose et ce qui la ferait changer.",
+  },
+  leaveBlank: {
+    en: "Do not invent information. If a detail you need is missing or uncertain, leave it to be filled in, for example [date].",
+    fr: "N'inventez aucune information. S'il manque un détail nécessaire ou s'il est incertain, laissez-le à compléter, par exemple [date].",
+  },
+  plainWords: {
+    en: "Write for the person who will read it: concrete words, short sentences, no filler.",
+    fr: "Écrivez pour la personne qui lira : mots concrets, phrases courtes, aucun remplissage.",
+  },
+  faithful: {
+    en: "Stay true to the text given: add nothing, distort nothing, invent nothing. If you are not sure of a passage, keep it as it is.",
+    fr: "Restez fidèle au texte donné : n'ajoutez, ne déformez et n'inventez rien. Si vous n'êtes pas sûr d'un passage, gardez-le tel quel.",
+  },
+  natural: {
+    en: "The result must read as if it had been written that way from the start, for its reader.",
+    fr: "Le résultat doit se lire comme s'il avait été écrit ainsi dès le départ, pour son lecteur.",
+  },
+  realCode: {
+    en: "Do not invent a function or a library. If you are not sure that one exists, say so.",
+    fr: "N'inventez ni fonction ni bibliothèque. Si vous n'êtes pas sûr qu'elle existe, dites-le.",
+  },
+  completeCode: {
+    en: "Give complete code that works as it is, including for empty, missing, or duplicate values. Add one short example of use.",
+    fr: "Donnez un code complet, qui marche tel quel, y compris pour une valeur vide, absente ou en double. Ajoutez un court exemple d'utilisation.",
+  },
+  asWritten: {
+    en: "Copy each value as it is written. Do not work out or invent one that is missing.",
+    fr: "Relevez chaque valeur telle qu'elle est écrite. Ne déduisez pas et n'inventez pas celle qui manque.",
+  },
+  markMissing: {
+    en: "If a value is missing or uncertain, say so in its place: null in JSON, “not given” elsewhere.",
+    fr: "Si une valeur manque ou est incertaine, signalez-le à sa place : null en JSON, « non indiqué » ailleurs.",
+  },
+  oneLabel: {
+    en: "Give each item one label only, taken from the labels provided. Do not invent others.",
+    fr: "Donnez une seule étiquette à chaque élément, parmi celles fournies. N'en inventez pas d'autre.",
+  },
+  mainPoint: {
+    en: "If you are not sure between two labels, go by the main point of the message.",
+    fr: "Si vous n'êtes pas sûr entre deux étiquettes, suivez l'idée principale du message.",
+  },
+  allGivens: {
+    en: "Use every figure and condition given, with its unit. Do not invent any; if one is missing or uncertain, say so.",
+    fr: "Utilisez toutes les données et conditions de l'énoncé, avec leur unité. N'en inventez pas ; s'il en manque une ou si elle est incertaine, dites-le.",
+  },
+  checkResult: {
+    en: "Before the final answer, check the result against each condition given.",
+    fr: "Avant la réponse finale, vérifiez le résultat avec chaque condition de l'énoncé.",
+  },
+} satisfies Record<string, Wording>;
+
+const RULES_BY_KIND: Record<TaskKind, Wording[]> = {
+  reasoning: [RULE.allGivens, RULE.checkResult],
+  analysis: [RULE.noFalseFact, RULE.concrete, RULE.takeSide],
+  extraction: [RULE.asWritten, RULE.markMissing],
+  classification: [RULE.oneLabel, RULE.mainPoint],
+  writing: [RULE.leaveBlank, RULE.plainWords],
+  factual: [RULE.exactAnswer, RULE.noInvention],
+  general: [RULE.noFalseFact, RULE.concrete, RULE.usualCase],
+};
+
+function rulesOf(spec: PromptSpec, kind: TaskKind): Wording[] {
+  if (kind === "writing" && reworksText(spec.task)) return [RULE.faithful, RULE.natural];
+  if (kind === "general") {
+    if (asksForCode(spec.task)) return [RULE.realCode, RULE.completeCode];
+    // "In one sentence" leaves no room for steps, examples, or a remark.
+    if (askedForm(spec.task) === "own") return [RULE.noFalseFact, RULE.wellChosen];
+  }
+  return RULES_BY_KIND[kind];
+}
+
+/** The rules that help this task. The others only lengthen the prompt, or work against it. */
+export function rulesFor(spec: PromptSpec): string[] {
+  const kind = detectTaskKind(spec.task);
+  const rules = rulesOf(spec, kind);
+  const withText =
+    ["factual", "analysis", "general"].includes(kind) &&
+    spec.documents.some((doc) => doc.body.trim());
+  return (withText ? [RULE.stayWithText, ...rules] : rules).map((rule) => rule[spec.locale]);
+}
+
+/** Every rule the engine writes, in both languages. */
+export function engineRules(): Wording[] {
+  const [en, fr] = [defaultConstraints("en"), defaultConstraints("fr")];
+  return [
+    ...en.map((rule, index) => ({ en: rule, fr: fr[index] })),
+    RETIRED_RULES,
+    ...Object.values(RULE),
+  ];
+}

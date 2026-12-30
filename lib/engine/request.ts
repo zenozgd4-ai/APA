@@ -1,0 +1,156 @@
+import type { Locale, TaskKind } from "./types";
+
+/**
+ * Reads what a task asks for in so many words: its limits, the shape of the answer, the fields to
+ * fill. The engine repeats these instead of putting a general form in their place.
+ */
+
+const QUOTED = /«[^»]*»|“[^”]*”|"[^"]*"|\([^)]*\)/g;
+
+const LIMIT = new RegExp(
+  [
+    // French
+    "max(?:imum|i)?\\b|au plus\\b|pas plus\\b|(?:moins|plus) de \\d|au moins\\b|exactement\\b|uniquement\\b|seulement\\b|rien d'autre|jamais\\b",
+    "(?:^|\\s)(?:sans|aucune?)\\s|(?:^|\\s)(?:ne\\s|n')[^,.;]{1,40}\\s(?:pas|plus|ni|jamais|aucune?)\\b",
+    "(?:^|\\s)(?:termine|finis|commence|garde|mentionne|rappelle|contien|évite|respecte|arrondi)\\w*",
+    "(?:^|\\s)(?:chacune?|chaque)\\s|(?:^|\\s)une? (?:seule? )?(?:ligne|phrase|mot|par ligne|paragraphe)",
+    "par ordre\\b|dans l'ordre\\b|d(?:e la|u) (?:moins|plus) \\S+ (?:à la|au) (?:plus|moins)|vouvoiement|tutoiement|à la \\S+ personne",
+    "sous (?:la )?forme|en tableau|un tableau|\\d+ (?:mots?|phrases?|lignes?|points?|paragraphes?|colonnes?|critères?|caractères?|étapes?|idées?|exemples?)\\b",
+    // English
+    "at (?:most|least)\\b|no more than|(?:fewer|less|more) than \\d|under \\d|exactly\\b|only\\b|nothing else|never\\b|(?:^|\\s)(?:without|none|no)\\s",
+    "(?:do not|don't|does not|must not)\\s|(?:^|\\s)(?:end|finish|start|begin) with|(?:^|\\s)(?:keep|mention|include|avoid|contains?|round)\\s|(?:^|\\s)each\\s",
+    "one (?:per line|line per|sentence|word|paragraph)|in (?:alphabetical|chronological|ascending|descending|the) order|in the form|(?:as|in|into) a table",
+    "\\d+ (?:words?|sentences?|lines?|paragraphs?|columns?|characters?|steps?|ideas?|examples?|headlines?)\\b",
+  ].join("|"),
+  "i",
+);
+
+/** Where one limit ends and the next begins. A list such as "red, green or blue" stays whole. */
+const NEXT_LIMIT =
+  "(?=(?:sans|avec|pour|en|dans|par|ne|n'|du plus|du moins|de la|à la|une? (?:seule?|par|ligne|phrase)|rien|max\\w*|(?:moins|plus|pas plus) de|vouvoiement|tutoiement|ton|contien\\w*|termin\\w*|commenc\\w*|gard\\w*|mentionn\\w*|rappel\\w*|évit\\w*|écri\\w*|aucune?|without|with|for|in|no|not|none|do(?:es)? not|don't|each|one|end|start|keep|write|mention|include|avoid|contains?|under|at (?:most|least))(?![\\p{L}]))";
+const BETWEEN_LIMITS = new RegExp(
+  `,\\s+(?:(?:et|puis|and|then)\\s+)?${NEXT_LIMIT}|\\s+(?:et|and)\\s+(?=(?:ne|n'|sans|termin\\w*|contien\\w*|mentionn\\w*|rappel\\w*|gard\\w*|écri\\w*|do(?:es)? not|don't|contains?|end|keep|write|mention)(?![\\p{L}]))`,
+  "iu",
+);
+
+/** In a problem or a question, only a sentence like this one is about the answer. */
+const ABOUT_THE_ANSWER = /^(?:répond|donne|arrondi|écri|présent|answer|reply|give|round|write|show)/i;
+const GIVES_FACTS: TaskKind[] = ["reasoning", "factual", "extraction"];
+
+/** Too many reminders would be a second copy of the task. */
+const MAX_LIMITS = 8;
+
+/** What is asked, without the text to work on that follows it. */
+function requestPart(task: string): string {
+  const parts = task.trim().split(/\n\s*\n/);
+  const kept: string[] = [];
+  let material = false;
+  for (const part of parts) {
+    const listed = /^\s*(?:\d+[.)]|[-*•])\s/.test(part);
+    if (!material && !listed) kept.push(part);
+    // "Summarize this text:" and what follows is the text.
+    material = part.trimEnd().endsWith(":") || (material && !LIMIT.test(part));
+  }
+  return kept.join("\n");
+}
+
+/** Runs `split` on the text with its quotes and brackets out of reach. */
+function outsideQuotes(text: string, split: (masked: string) => string[]): string[] {
+  const held: string[] = [];
+  const masked = text.replace(QUOTED, (quote) => `\u0001${held.push(quote) - 1}\u0002`);
+  return split(masked).map((piece) =>
+    piece.replace(/\u0001(\d+)\u0002/g, (_, index) => held[Number(index)]),
+  );
+}
+
+/** The limits set in the task, one by one, in the user's own words. */
+export function askedLimits(task: string, kind: TaskKind): string[] {
+  const request = requestPart(task).replaceAll("’", "'");
+  const sentences = outsideQuotes(request, (text) => text.split(/(?<=[.!?;])\s+|\n+/));
+  const limits = sentences
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => LIMIT.test(sentence) && !sentence.endsWith("?"))
+    .filter((sentence) => !GIVES_FACTS.includes(kind) || ABOUT_THE_ANSWER.test(sentence))
+    .flatMap((sentence) => outsideQuotes(sentence, (text) => text.split(BETWEEN_LIMITS)))
+    .map((limit) => limit.trim().replace(/[\s.;:,]+$/, ""))
+    .filter((limit) => limit.length > 2);
+  const whole = task.trim().replace(/[\s.;:,]+$/, "");
+  return [...new Set(limits)]
+    .filter((limit) => limit !== whole)
+    .slice(0, MAX_LIMITS)
+    .map((limit) => limit[0].toLocaleUpperCase() + limit.slice(1));
+}
+
+export type AskedForm = "json" | "table" | "own";
+
+/** "Un tableau" alone may be a painting, so the words before it have to ask for one. */
+const TABLE =
+  /(?:^|[\s(])(?:en|dans un|sous (?:la )?forme (?:de|d'un)|(?:fai[st]\w*|cré\w+|dress\w+|prépar\w+|donn\w+|constru\w+|génèr\w+|veux|voudrais|avec)(?:-(?:moi|nous))? un) (?:petit )?tableau(?! (?:de bord|noir|périodique|blanc))(?=$|[\s,.;:!?)])|\b(?:as|in|into|make|build|create|draw|give|want)(?: me)? an? (?:\w+ )?table\b(?! (?:tennis|lamp))/;
+
+/** The shape the task sets for its answer. "own" is a shape described in words. */
+export function askedForm(task: string): AskedForm | null {
+  const text = requestPart(task).replaceAll("’", "'").toLowerCase();
+  if (/\bjson\b/.test(text)) return "json";
+  if (TABLE.test(text)) return "table";
+  const own =
+    /\bune ligne par\b|\bune? par ligne\b|\bone (?:line per|per line)\b|\bsous la forme\b|\bin the form\b|rien d'autre|nothing else|\ben (?:une?|deux|trois|\d+) (?:seule )?(?:phrases?|mots?|lignes?|points?)|\bin (?:one|two|three|\d+) (?:sentences?|words?|lines?)|(?:\d+|une seule|exactement \S+|exactly \S+) (?:phrases?|sentences?)\b/;
+  return own.test(text) ? "own" : null;
+}
+
+const FIELD_WORDS = "(?:champs?|informations?|donn[ée]es|colonnes?|cl[ée]s|fields?|keys|columns?|details)";
+const ARTICLE = /^(?:l[ea]s?|l'|une?|des|du|son|sa|ses|the|an?|its|their)\s*(?=\S)/i;
+const SMALL_WORDS = /^(?:d[eu]s?|la|le|les|l|d|of|the)$/;
+
+function fieldName(words: string): string {
+  return words
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .split(/[^a-z0-9_]+/)
+    .filter((word) => word && !SMALL_WORDS.test(word))
+    .join("_");
+}
+
+/** The fields named in the task: "the fields name, company and city", "extract: the date, the total". */
+export function askedFields(task: string): string[] {
+  const text = requestPart(task).replaceAll("’", "'");
+  const list =
+    text.match(new RegExp(`${FIELD_WORDS}(?:\\s+(?:suivante?s|ci-dessous))?\\s*:?\\s+([^.:;\\n]+)`, "i"))?.[1] ??
+    text.match(/:\s*([^.:;\n]+,[^.:;\n]+)/)?.[1];
+  if (!list) return [];
+  const items = list
+    .split(/,\s*(?:(?:et|and|ou|or)\s+)?|\s+(?:et|and)\s+/)
+    .map((item) => item.trim().replace(ARTICLE, "").trim())
+    .filter(Boolean);
+  // Longer items are sentences, not the names of fields.
+  if (items.length < 2 || items.length > 12) return [];
+  if (items.some((item) => item.split(/\s+/).length > 4)) return [];
+  return [...new Set(items.map(fieldName))].filter(Boolean);
+}
+
+const FIELD_VALUE: Record<Locale, string> = {
+  en: "string, or null if absent",
+  fr: "texte, ou null si absent",
+};
+
+export function fieldsSchema(fields: string[], locale: Locale): string {
+  return `{\n${fields.map((field) => `  "${field}": "${FIELD_VALUE[locale]}"`).join(",\n")}\n}`;
+}
+
+/** True for a schema written by `fieldsSchema`, in either language. */
+export function isFieldsSchema(schema: string): boolean {
+  const lines = schema.trim().split("\n").slice(1, -1);
+  return (
+    lines.length > 0 &&
+    lines.every((line) =>
+      Object.values(FIELD_VALUE).some((value) => line.replace(/,$/, "").endsWith(`"${value}"`)),
+    )
+  );
+}
+
+export function translateFields(schema: string, locale: Locale): string {
+  return Object.values(FIELD_VALUE).reduce(
+    (text, value) => text.replaceAll(`"${value}"`, `"${FIELD_VALUE[locale]}"`),
+    schema,
+  );
+}

@@ -79,6 +79,13 @@ const COMMANDS: [TaskKind, RegExp][] = [
 const NOT_A_COMMAND =
   /(?:\b(?:une?|la|le|les|ces?|cette|mon|ma|mes|notre|votre|des|du|a|an|the|this|my|your|our)\s+|\b[jln]'|\b(?:je|il|elle|on|qui|i|who|ne)\s+|\bnot\s+|n't\s+|\bnever\s+|\bsans\s+|\bwithout\s+)$/;
 
+const CODE =
+  /\b(?:fonctions?|functions?|scripts?|requetes?|query|queries|program(?:me)?|snippet|code|bug|class)\b.{0,40}\b(?:python|javascript|typescript|java|sql|php|react|html|css|bash|c\+\+|rust)\b|\b(?:python|javascript|typescript|java|sql|php|react|bash|c\+\+|rust)\s+(?:functions?|scripts?|query|queries|program|code|class)\b|\bregex\b/;
+
+/** Commands that rework a text already written. */
+const REWORK =
+  /^(?:reformul|reecri|corrig|resume|synthetis|tradui|paraphras|raccourci|rewrite|summari|translate|rephrase|proofread|shorten)/;
+
 const SIGNALS: Signal[] = [
   // Classification: a choice between given labels.
   ["classification", 3, /\b(?:spam|sentiments?)\b/],
@@ -117,6 +124,9 @@ const SIGNALS: Signal[] = [
   // "Write a market study" asks for the study, not for a text about one.
   ["analysis", 3, /^\W*\w+(?:[- ](?:moi|me|nous|us))?\s+(?:une?\s+|l'|la\s+|an?\s+|the\s+)(?:\w+\s+){0,2}(?:(?:etudes?|analyses?) de (?:marche|la concurrence)|market (?:research|study|analysis)|swot)\b/],
   ["analysis", 4, /\b(?:dois-je|devrais-je|devrions-nous|vaut-il mieux|vaut mieux|je devrais|should (?:i|we)|is it worth|vaut(?:-il)? le coup|is .{2,40} better than)\b|(?:^|[.?!:,]\s*)faut-il\b/],
+  // "I can't decide between buying and leasing", "help me find out why customers leave".
+  ["analysis", 4, /\b(?:hesit\w+ entre|torn between|(?:can't|cannot) decide between|deciding between)\b|\b(?:ou|or)\b[^?]*\?[^?]{0,20}\b(?:que (?:me|nous) (?:conseill|recommand)\w+|what (?:do|would) you (?:recommend|suggest|advise))\b/],
+  ["analysis", 4, /\b(?:trouver|chercher|comprendre|identifier|find|find out|identify|understand)\s+(?:la |les |the )?(?:root |vraies? |real )?(?:causes?|raisons?|reasons?)\b|\bfind out why\b/],
   ["analysis", 3, /\b(?:une?|an?|l'|the)\s*(?:analy[sz]e|analysis|audit|comparaison|comparison|evaluation|diagnostic|benchmark|comparatif)\b/],
   ["analysis", 3, /\bstrateg(?:ie|y|ique|ic|ies)\b|\btrade-?offs?\b|\b(?:business (?:plan|model)|plan (?:d'action|marketing))\b|\b(?:points? (?:forts?|faibles?)|strengths|weaknesses)\b/],
   ["analysis", 3, /\b(?:risques?|risks?|impacts?|consequences?|rentab\w+|faisabilit\w+|feasibility)\b/],
@@ -132,7 +142,7 @@ const SIGNALS: Signal[] = [
   ["factual", 2, /(?:^|[.,!:\n]\s*)(?:qui|quand|quel(?:le)?s? (?:est|sont|etai(?:t|ent)|fut|a|ont)|(?:en |a |dans )?quel(?:le)?s? (?:annee|date|pays|ville|siecle)|combien|qu'est-ce qu\w*|c'est quoi|que signifie|who|when|where|what (?:is|are|was|were|does|did)|(?:in )?(?:which|what) (?:year|country|city)|how (?:many|old|tall|far|much|long)|(?:what|which) (?:type|kind|colou?r) of|which \w+ (?:is|are|was|were|has|have|does|do|did)|(?:\w+ )?quel(?:le)?s? [^?]*-(?:t-)?(?:ils?|elles?))\b/],
 
   // Neither of these: code, how-to, explanations, ideas.
-  ["general", 7, /\b(?:fonctions?|functions?|scripts?|requetes?|query|queries|program(?:me)?|snippet|code|bug|class)\b.{0,40}\b(?:python|javascript|typescript|java|sql|php|react|html|css|bash|c\+\+|rust)\b|\b(?:python|javascript|typescript|java|sql|php|react|bash|c\+\+|rust)\s+(?:functions?|scripts?|query|queries|program|code|class)\b|\bregex\b/],
+  ["general", 7, CODE],
   ["general", 3, /\bwhat (?:does|do)\b[^?]*\bmean\b|\b(?:que|qu'est-ce que) (?:signifi|veu(?:t|lent) dire)/],
   ["general", 3, /\b(?:comment|how (?:do|can|to|should)|expliqu\w+|explain|idees?|ideas?)\b/],
 ];
@@ -151,6 +161,21 @@ function requestOf(task: string): string {
 /** Does the task point to a document the model has to read? */
 export function namesSource(task: string): boolean {
   return NAMED_SOURCE.test(withoutAccents(requestOf(task)));
+}
+
+/** Does the task ask for a program rather than an explanation? */
+export function asksForCode(task: string): boolean {
+  return CODE.test(withoutAccents(requestOf(task)));
+}
+
+/** "Translate this", "correct my letter": the text exists, it must not be rewritten at will. */
+export function reworksText(task: string): boolean {
+  const text = withoutAccents(requestOf(task));
+  const [, writing] = COMMANDS[0];
+  const first = [...text.matchAll(writing)].find(
+    (match) => !NOT_A_COMMAND.test(text.slice(0, match.index)),
+  );
+  return first !== undefined && REWORK.test(first[0]);
 }
 
 export function detectTaskKind(task: string): TaskKind {

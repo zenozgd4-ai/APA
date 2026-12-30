@@ -47,8 +47,8 @@ export type PartId = TechniqueId | "task";
 export const PART_ORDER: PartId[] = [
   "role",
   "meta",
-  "task",
   "rag",
+  "task",
   "fewShot",
   "cot",
   "tot",

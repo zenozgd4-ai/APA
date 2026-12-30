@@ -27,9 +27,9 @@ import { assemblePrompt, assembleSections } from "@/lib/engine/assemble";
 import { kindLabel, recommendTechniques } from "@/lib/engine/analyze";
 import { partStates, scorePrompt } from "@/lib/engine/diagnose";
 import { optimizeSpec, rewriteTask } from "@/lib/engine/optimize";
+import { rulesFor } from "@/lib/engine/rules";
 import { SAMPLE_TASKS } from "@/lib/engine/samples";
 import { createId, toggleTechnique } from "@/lib/engine/spec";
-import { defaultConstraints } from "@/lib/engine/techniques";
 import type { PromptSpec, Repair, RunResult } from "@/lib/engine/types";
 import {
   getDraftSnapshot,
@@ -204,7 +204,7 @@ export function Studio() {
                     constraints:
                       spec.constraints.length > 0
                         ? spec.constraints
-                        : defaultConstraints(locale),
+                        : rulesFor(spec),
                   })
                 }
               >

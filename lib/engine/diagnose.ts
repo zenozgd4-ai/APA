@@ -1,10 +1,11 @@
 import type { PartId } from "./accents";
 import { detectTaskKind, recommendTechniques } from "./analyze";
-import { ownTask, suggestedRole } from "./optimize";
+import { fittingFormat, fittingSchema, ownTask, suggestedRole } from "./optimize";
 import { roleClashes } from "./role";
 import { hasPassage, namesPage, onlyLinks, PROMPT_LIMIT } from "./sources";
 import { createId } from "./spec";
-import { TECHNIQUES, TECHNIQUE_MAP, defaultConstraints } from "./techniques";
+import { rulesFor } from "./rules";
+import { TECHNIQUES, TECHNIQUE_MAP } from "./techniques";
 import { tx } from "./text";
 import type {
   GaugeId,
@@ -115,18 +116,17 @@ function fitPart(spec: PromptSpec, id: TechniqueId): Fix {
     techniques: Array.from(new Set([...spec.techniques, id])),
   };
   if (isFilled(spec, id)) return { patch };
-  const { locale } = spec;
-  const kind = detectTaskKind(spec.task);
   switch (id) {
     case "role":
       return { patch: { ...patch, role: suggestedRole(spec) }, focus: "field-role" };
     case "constraints":
-      return { patch: { ...patch, constraints: defaultConstraints(locale) } };
+      return { patch: { ...patch, constraints: rulesFor(spec) } };
     case "structured":
       return {
         patch: {
           ...patch,
-          outputFormat: kind === "extraction" || kind === "classification" ? "json" : "markdown",
+          outputFormat: fittingFormat(spec),
+          jsonSchema: fittingSchema(spec),
         },
       };
     case "rag":

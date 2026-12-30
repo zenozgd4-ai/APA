@@ -1,7 +1,8 @@
 import { engineRoles, translateCriterion } from "./optimize";
 import { SAMPLE_TASKS, localizeSampleSpec } from "./samples";
+import { translateFields } from "./request";
 import { defaultJsonSchema } from "./spec";
-import { RETIRED_RULES, defaultConstraints } from "./techniques";
+import { engineRules } from "./rules";
 import type { Locale, PromptSpec } from "./types";
 
 type Wording = Record<Locale, string>;
@@ -11,10 +12,7 @@ const ROLES: Wording[] = [
   ...SAMPLE_TASKS.map((sample) => ({ en: sample.spec("en").role, fr: sample.spec("fr").role })),
 ];
 
-const RULES: Wording[] = [
-  ...defaultConstraints("en").map((en, index) => ({ en, fr: defaultConstraints("fr")[index] })),
-  RETIRED_RULES,
-];
+const RULES: Wording[] = engineRules();
 
 const SCHEMAS: Wording[] = [{ en: defaultJsonSchema("en"), fr: defaultJsonSchema("fr") }];
 
@@ -34,6 +32,6 @@ export function localizeSpec(spec: PromptSpec, locale: Locale): PromptSpec {
     task: translateCriterion(spec.task, locale),
     role: translate(spec.role, ROLES, locale),
     constraints: spec.constraints.map((rule) => translate(rule, RULES, locale)),
-    jsonSchema: translate(spec.jsonSchema, SCHEMAS, locale),
+    jsonSchema: translateFields(translate(spec.jsonSchema, SCHEMAS, locale), locale),
   };
 }

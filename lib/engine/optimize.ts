@@ -1,7 +1,8 @@
 import { detectTaskKind, needsSource, PARTS_BY_KIND, recommendTechniques } from "./analyze";
+import { askedFields, askedForm, fieldsSchema, isFieldsSchema } from "./request";
+import { engineRules, rulesFor } from "./rules";
 import { defaultJsonSchema } from "./spec";
-import { defaultConstraints, RETIRED_RULES } from "./techniques";
-import type { Locale, PromptSpec, TaskKind } from "./types";
+import type { Locale, OutputFormat, PromptSpec, TaskKind } from "./types";
 
 const ROLE_BY_KIND: Record<TaskKind, Record<Locale, string>> = {
   reasoning: {
@@ -21,12 +22,24 @@ const ROLE_BY_KIND: Record<TaskKind, Record<Locale, string>> = {
     fr: "Vous êtes un éditeur. Vous écrivez clairement, gardez un ton défini et évitez le remplissage.",
   },
   classification: {
-    en: "You are a precise classifier. You pick one label and justify it in one short sentence.",
-    fr: "Vous êtes un classificateur précis. Vous choisissez une étiquette et la justifiez en une phrase courte.",
+    en: "You are a careful sorter. You read each item to the end and give it the one label that fits it best.",
+    fr: "Vous triez avec soin. Vous lisez chaque élément jusqu'au bout et lui donnez la seule étiquette qui lui convient le mieux.",
   },
   factual: {
     en: "You are a source-bound researcher. You report only what the material states.",
     fr: "Vous êtes un chercheur lié aux sources. Vous rapportez uniquement ce que le matériel indique.",
+  },
+  general: {
+    en: "You know this subject well. You give a concrete answer that can be used as it is.",
+    fr: "Vous connaissez bien ce sujet. Vous donnez une réponse concrète, utilisable telle quelle.",
+  },
+};
+
+/** Roles written by earlier versions, still found in saved drafts. */
+const RETIRED_ROLES: Partial<Record<TaskKind, Record<Locale, string>>> = {
+  classification: {
+    en: "You are a precise classifier. You pick one label and justify it in one short sentence.",
+    fr: "Vous êtes un classificateur précis. Vous choisissez une étiquette et la justifiez en une phrase courte.",
   },
   general: {
     en: "You are an expert assistant who executes tasks with precision.",
@@ -42,7 +55,7 @@ const KNOWLEDGE_ROLE: Record<Locale, string> = {
 
 /** Every role the engine writes, in both languages. */
 export function engineRoles(): Record<Locale, string>[] {
-  return [...Object.values(ROLE_BY_KIND), KNOWLEDGE_ROLE];
+  return [...Object.values(ROLE_BY_KIND), KNOWLEDGE_ROLE, ...Object.values(RETIRED_ROLES)];
 }
 
 export function suggestedRole(spec: PromptSpec): string {
@@ -56,11 +69,11 @@ function optimizedFor(spec: PromptSpec): TaskKind | undefined {
   const role = spec.role.trim();
   if (Object.values(KNOWLEDGE_ROLE).includes(role)) return "factual";
   return (Object.keys(ROLE_BY_KIND) as TaskKind[]).find((kind) =>
-    Object.values(ROLE_BY_KIND[kind]).includes(role),
+    [ROLE_BY_KIND[kind], RETIRED_ROLES[kind]].some(
+      (wording) => wording && Object.values(wording).includes(role),
+    ),
   );
 }
-
-const answersInJson = (kind: TaskKind) => kind === "extraction" || kind === "classification";
 
 /**
  * Takes back what an earlier optimization added for another kind of task. Otherwise an email
@@ -75,7 +88,9 @@ function withoutLeftovers(spec: PromptSpec, kind: TaskKind): PromptSpec {
     role: "",
     techniques: spec.techniques.filter((id) => !PARTS_BY_KIND[before].includes(id)),
     outputFormat:
-      answersInJson(before) && spec.outputFormat === "json" ? "free" : spec.outputFormat,
+      ["extraction", "classification"].includes(before) && spec.outputFormat === "json"
+        ? "free"
+        : spec.outputFormat,
   };
 }
 
@@ -85,29 +100,37 @@ export function optimizeSpec(current: PromptSpec): PromptSpec {
   const techniques = Array.from(
     new Set([...spec.techniques, ...recommendTechniques(spec)]),
   ).filter((id) => id !== "chaining"); // Earlier versions fitted it to every analysis.
-  const defaults = defaultConstraints(spec.locale);
-  const retired = Object.values(RETIRED_RULES);
-  const constraints =
-    spec.constraints.filter((rule) => rule.trim()).length >= 2
-      ? spec.constraints.map((rule) => (retired.includes(rule.trim()) ? defaults[0] : rule))
-      : defaults;
-
-  let outputFormat = spec.outputFormat;
-  if (answersInJson(kind)) outputFormat = "json";
-  else if (kind === "analysis" && outputFormat === "free") outputFormat = "markdown";
-  else if (outputFormat === "free") outputFormat = "markdown";
+  const written = engineRules().flatMap((rule) => Object.values(rule));
+  const own = spec.constraints.filter((rule) => rule.trim() && !written.includes(rule.trim()));
+  const constraints = [...own, ...rulesFor({ ...spec, task: ownTask(spec.task) })];
 
   return {
     ...spec,
     role: spec.role.trim() || suggestedRole(spec),
     techniques,
     constraints,
-    outputFormat,
-    jsonSchema: spec.jsonSchema.trim() || defaultJsonSchema(spec.locale),
+    outputFormat: fittingFormat(spec),
+    jsonSchema: fittingSchema(spec),
   };
 }
 
-/** The sentence the Optimize button adds to a task. */
+/** The shape the task asks for comes first, then the one the user chose. */
+export function fittingFormat(spec: PromptSpec): OutputFormat {
+  const asked = askedForm(ownTask(spec.task));
+  if (asked === "json" || asked === "table") return asked;
+  return spec.outputFormat === "free" ? "markdown" : spec.outputFormat;
+}
+
+/** A general schema would hide the fields the task names. One written by the user stays. */
+export function fittingSchema(spec: PromptSpec): string {
+  const written = spec.jsonSchema.trim();
+  const general = [defaultJsonSchema("en"), defaultJsonSchema("fr")];
+  if (written && !general.includes(written) && !isFieldsSchema(written)) return written;
+  const fields = askedFields(ownTask(spec.task));
+  return fields.length > 0 ? fieldsSchema(fields, spec.locale) : defaultJsonSchema(spec.locale);
+}
+
+/** The sentence earlier versions added to a task: it asked for nothing in particular. */
 const CRITERION: Record<Locale, string> = {
   en: "Success criteria: the answer is complete, checkable, and limited to the requested scope.",
   fr: "Critère de réussite : la réponse est complète, vérifiable et limitée au périmètre demandé.",
@@ -128,6 +151,5 @@ export function translateCriterion(task: string, locale: Locale): string {
 }
 
 export function rewriteTask(spec: PromptSpec): string {
-  const task = ownTask(spec.task);
-  return task ? `${task}\n\n${CRITERION[spec.locale]}` : task;
+  return ownTask(spec.task);
 }

@@ -1,6 +1,6 @@
 import { detectTaskKind, namesSource } from "./detect";
+import { askedForm, askedLimits } from "./request";
 import { onlyLinks } from "./sources";
-import { TECHNIQUE_MAP } from "./techniques";
 import { tx } from "./text";
 import type { PartId } from "./accents";
 import type { Locale, PromptSpec, TechniqueId } from "./types";
@@ -32,14 +32,7 @@ export function assembleSections(spec: PromptSpec, lastStep = false): PromptSect
     blocks.push({ id, parts, text });
   };
   const enabled = new Set(spec.techniques);
-
-  add("intro", [],
-    tx(
-      locale,
-      "# Advanced engineered prompt\nTreat this as a directed task. Follow the sections below and do not cross the constraints.",
-      "# Prompt avancé\nTraitez ceci comme une tâche dirigée. Suivez les sections ci-dessous et ne dépassez pas les contraintes.",
-    ),
-  );
+  const kind = detectTaskKind(spec.task);
 
   if (enabled.has("role") && spec.role.trim()) {
     add("role", ["role"],section(tx(locale, "Role", "Rôle"), spec.role.trim()));
@@ -58,13 +51,6 @@ export function assembleSections(spec: PromptSpec, lastStep = false): PromptSect
     );
   }
 
-  add("task", ["task"],
-    section(
-      tx(locale, "Task", "Tâche"),
-      spec.task.trim() || tx(locale, "[Write the task here]", "[Écrivez la tâche ici]"),
-    ),
-  );
-
   if (enabled.has("rag")) {
     const attached = spec.documents.filter((doc) => doc.body.trim());
     const docs = attached.filter((doc) => !onlyLinks(doc.body));
@@ -73,17 +59,13 @@ export function assembleSections(spec: PromptSpec, lastStep = false): PromptSect
       const body = docs
         .map(
           (doc, index) =>
-            `### ${tx(locale, "Source", "Source")} ${index + 1}: ${doc.title.trim() || tx(locale, "Untitled", "Sans titre")}\n${doc.body.trim()}`,
+            `### ${tx(locale, `Source ${index + 1}: `, `Source ${index + 1} : `)}${doc.title.trim() || tx(locale, "Untitled", "Sans titre")}\n<source>\n${doc.body.trim()}\n</source>`,
         )
         .join("\n\n");
       add("rag", ["rag"],
         section(
           tx(locale, "Retrieved sources", "Sources récupérées"),
-          `${body}\n\n${tx(
-            locale,
-            "Rely on these sources first. Cite the source number for every material claim. If a fact is not in the sources, say so.",
-            "Appuyez-vous d'abord sur ces sources. Citez le numéro de source pour chaque affirmation importante. Si un fait n'y figure pas, dites-le.",
-          )}`,
+          `${body}\n\n${sourceInstructions(spec, docs.length)}`,
         ),
       );
     }
@@ -109,40 +91,46 @@ export function assembleSections(spec: PromptSpec, lastStep = false): PromptSect
     }
   }
 
+  add("task", ["task"],
+    section(
+      tx(locale, "Task", "Tâche"),
+      spec.task.trim() || tx(locale, "[Write the task here]", "[Écrivez la tâche ici]"),
+    ),
+  );
+
   if (enabled.has("fewShot")) {
     const examples = spec.examples.filter(
       (example) => example.input.trim() && example.output.trim(),
     );
-    const body =
-      examples.length === 0
-        ? tx(
-            locale,
-            "No examples were added yet. Follow the output shape in the output section.",
-            "Aucun exemple n'a encore été ajouté. Suivez la forme de sortie indiquée dans la section de sortie.",
-          )
-        : examples
-            .map(
-              (example, index) =>
-                `${tx(locale, "Example", "Exemple")} ${index + 1}\n${tx(locale, "Input", "Entrée")}: ${example.input.trim()}\n${tx(locale, "Output", "Sortie")}: ${example.output.trim()}`,
-            )
-            .join("\n\n") +
-          "\n\n" +
-          tx(
-            locale,
-            "These examples only show the form: their names, numbers, dates and amounts are made up. Never reuse them. If the task does not give a piece of information, write in its place that it is to be filled in, for example [phone], or leave the field empty if the format requires it.",
-            "Ces exemples montrent seulement la forme : leurs noms, numéros, dates et montants sont fictifs. Ne les reprenez jamais. Si la tâche ne donne pas une information, écrivez à sa place qu'elle est à compléter, par exemple [téléphone], ou laissez le champ vide si le format l'exige.",
-          );
-    add("fewShot", ["fewShot"],section(tx(locale, "Pattern examples", "Exemples de forme"), body));
+    // With nothing to show, a section about examples is only noise.
+    if (examples.length > 0) {
+      const body = [
+        ...examples.map(
+          (example, index) =>
+            `${tx(locale, "Example", "Exemple")} ${index + 1}\n${tx(locale, "Input", "Entrée")}: ${example.input.trim()}\n${tx(locale, "Output", "Sortie")}: ${example.output.trim()}`,
+        ),
+        tx(
+          locale,
+          "These examples only show the form: their names, numbers, dates and amounts are made up. Never reuse them. If the task does not give a piece of information, write in its place that it is to be filled in, for example [phone], or leave the field empty if the format requires it.",
+          "Ces exemples montrent seulement la forme : leurs noms, numéros, dates et montants sont fictifs. Ne les reprenez jamais. Si la tâche ne donne pas une information, écrivez à sa place qu'elle est à compléter, par exemple [téléphone], ou laissez le champ vide si le format l'exige.",
+        ),
+      ].join("\n\n");
+      add("fewShot", ["fewShot"],
+        section(tx(locale, "Pattern examples", "Exemples de forme"), body),
+      );
+    }
   }
 
   const reasoning: string[] = [];
   if (enabled.has("cot")) {
     reasoning.push(
-      tx(
-        locale,
-        "Think step by step. Number the steps and keep them short: one idea or one calculation each, with no repetition. Then give the final result.",
-        "Raisonnez étape par étape. Numérotez les étapes et gardez-les courtes : une idée ou un calcul chacune, sans répétition. Donnez ensuite le résultat final.",
-      ),
+      kind === "analysis"
+        ? weighing(locale)
+        : tx(
+            locale,
+            "Think step by step. Number the steps and keep them short: one idea or one calculation each, with no repetition. Then give the final result.",
+            "Raisonnez étape par étape. Numérotez les étapes et gardez-les courtes : une idée ou un calcul chacune, sans répétition. Donnez ensuite le résultat final.",
+          ),
     );
     if (hasFigures(spec)) reasoning.push(exactFigures(locale));
   }
@@ -191,12 +179,15 @@ export function assembleSections(spec: PromptSpec, lastStep = false): PromptSect
 
   if (enabled.has("constraints")) {
     const rules = spec.constraints.map((rule) => rule.trim()).filter(Boolean);
-    if (rules.length > 0) {
+    const limits = askedLimits(spec.task, kind);
+    const lists = [
+      limits.length > 0 &&
+        `${tx(locale, "Asked for in the task, to follow to the letter:", "Demandé dans la tâche, à respecter à la lettre :")}\n${limits.map((limit) => `- ${limit}`).join("\n")}`,
+      rules.map((rule, index) => `${index + 1}. ${rule}`).join("\n"),
+    ].filter(Boolean);
+    if (lists.length > 0) {
       add("constraints", ["constraints"],
-        section(
-          tx(locale, "Constraints and guardrails", "Contraintes et garde-fous"),
-          rules.map((rule, index) => `${index + 1}. ${rule}`).join("\n"),
-        ),
+        section(tx(locale, "Constraints and guardrails", "Contraintes et garde-fous"), lists.join("\n\n")),
       );
     }
   }
@@ -205,18 +196,48 @@ export function assembleSections(spec: PromptSpec, lastStep = false): PromptSect
     add("structured", ["structured"],section(tx(locale, "Output format", "Format de sortie"), formatInstructions(spec)));
   }
 
-  const used = spec.techniques
-    .map((id) => TECHNIQUE_MAP[id]?.code)
-    .filter(Boolean)
-    .join(" · ");
-  add("used", [],
-    section(
-      tx(locale, "Enabled techniques", "Techniques activées"),
-      used || tx(locale, "No advanced techniques enabled.", "Aucune technique avancée n'est activée."),
-    ),
-  );
-
   return blocks;
+}
+
+function sourceInstructions(spec: PromptSpec, count: number): string {
+  const { locale } = spec;
+  const kind = detectTaskKind(spec.task);
+  const lines = [
+    tx(
+      locale,
+      "Rely on these sources first. Read them to the end: an exception or a condition further down can change the answer. If a point asked for is not in them, say so.",
+      "Appuyez-vous d'abord sur ces sources. Lisez-les jusqu'au bout : une exception ou une condition plus loin peut changer la réponse. Si un point demandé n'y figure pas, dites-le.",
+    ),
+  ];
+  if (count > 1) {
+    lines.push(
+      tx(
+        locale,
+        "If two sources disagree, follow the most recent one and say so.",
+        "Si deux sources se contredisent, suivez la plus récente et signalez-le.",
+      ),
+    );
+  }
+  // A message to send or a JSON object has no room for references.
+  if (spec.outputFormat !== "json" && !["writing", "extraction", "classification"].includes(kind)) {
+    lines.push(
+      tx(
+        locale,
+        "Put the number of the source after each important fact, for example [Source 1].",
+        "Mettez le numéro de la source après chaque fait important, par exemple [Source 1].",
+      ),
+    );
+  }
+  return lines.join(" ");
+}
+
+/** Numbered steps, as for a sum, filled an analysis and left its conclusion out. */
+function weighing(locale: Locale): string {
+  return tx(
+    locale,
+    "Work in this order, and keep each part short: the two or three points that matter most in this case; what each option or cause is worth on these points, with orders of magnitude; the main risk or uncertainty. State the assumptions you make about what is not said.",
+    "Procédez dans cet ordre, en restant bref : les deux ou trois points qui comptent le plus dans ce cas ; ce que vaut chaque option ou chaque cause sur ces points, avec des ordres de grandeur ; le risque ou l'incertitude principale. Dites les hypothèses que vous faites sur ce qui n'est pas précisé.",
+  );
 }
 
 /**
@@ -245,6 +266,21 @@ function siteInstructions(spec: PromptSpec): string {
  */
 function answerPlace(spec: PromptSpec): string {
   const { locale } = spec;
+  // The task already says what the answer looks like: anything more would break it.
+  if (askedForm(spec.task) !== null && !needsWorking(spec)) {
+    return tx(
+      locale,
+      "Give only what the task asks for, in the form it asks for: no introduction, no comment, nothing after it.",
+      "Donnez seulement ce que la tâche demande, dans la forme demandée : ni introduction, ni commentaire, ni rien après.",
+    );
+  }
+  if (detectTaskKind(spec.task) === "analysis" && spec.techniques.includes("cot")) {
+    return tx(
+      locale,
+      'End with a line starting with "Conclusion:" that says what to remember or what to do. Add nothing after it.',
+      "Terminez par une ligne « Conclusion : » qui dit ce qu'il faut retenir ou faire. N'ajoutez rien après.",
+    );
+  }
   if (REASONING.some((id) => spec.techniques.includes(id))) {
     return tx(
       locale,
@@ -260,17 +296,32 @@ function answerPlace(spec: PromptSpec): string {
       "Commencez directement par le texte demandé, prêt à copier. N'écrivez rien d'autre, ni avant ni après.",
     );
   }
-  const first = tx(
-    locale,
-    "Start with the final answer, with no introduction. Keep it short: add only what helps to understand or check it.",
-    "Commencez par la réponse finale, sans introduction. Restez court : ajoutez seulement ce qui aide à la comprendre ou à la vérifier.",
-  );
+  const first =
+    detectTaskKind(spec.task) === "general"
+      ? tx(
+          locale,
+          "Start directly with the answer, with no introduction. Cover the whole request, then stop: no closing summary, no offer of further help.",
+          "Commencez directement par la réponse, sans introduction. Traitez toute la demande, puis arrêtez-vous : ni résumé final, ni proposition de suite.",
+        )
+      : tx(
+          locale,
+          "Start with the final answer, with no introduction. Keep it short: add only what helps to understand or check it.",
+          "Commencez par la réponse finale, sans introduction. Restez court : ajoutez seulement ce qui aide à la comprendre ou à la vérifier.",
+        );
   if (!hasFigures(spec)) return first;
   return `${first} ${tx(
     locale,
     "If it takes a calculation, do that first, one operation per line, and round only the final result.",
     "Si elle demande un calcul, faites-le d'abord, une opération par ligne, et n'arrondissez que le résultat final.",
   )}`;
+}
+
+/** The steps of a sum are written out even when the answer has a set form. */
+function needsWorking(spec: PromptSpec): boolean {
+  return (
+    detectTaskKind(spec.task) === "reasoning" &&
+    REASONING.some((id) => spec.techniques.includes(id))
+  );
 }
 
 /** A task with figures may hide a sum, even when it reads like a plain question. */
@@ -298,6 +349,14 @@ function formatInstructions(spec: PromptSpec): string {
 
 function shapeInstructions(spec: PromptSpec): string {
   const locale = spec.locale;
+  if (spec.outputFormat === "markdown" && askedForm(spec.task) === "own") {
+    return tx(
+      locale,
+      "Add no title and no other formatting than the one asked for.",
+      "N'ajoutez ni titre ni autre mise en forme que celle demandée.",
+    );
+  }
+  const kind = detectTaskKind(spec.task);
   switch (spec.outputFormat) {
     case "json":
       return tx(
@@ -318,6 +377,20 @@ function shapeInstructions(spec: PromptSpec): string {
         "Renvoyez une liste numérotée. Chaque élément est une phrase complète.",
       );
     case "markdown":
+      if (kind === "extraction" || kind === "classification") {
+        return tx(
+          locale,
+          "Put one item per line, as “name: value”. For several items with the same fields, use a table.",
+          "Mettez un élément par ligne, sous la forme « nom : valeur ». Pour plusieurs éléments qui ont les mêmes champs, faites un tableau.",
+        );
+      }
+      if (kind === "writing") {
+        return tx(
+          locale,
+          "Lay it out as a real text of this kind would be, with no title or bold type it does not need.",
+          "Présentez-le comme un vrai texte de ce type, sans titre ni gras inutiles.",
+        );
+      }
       return tx(
         locale,
         "Write in Markdown. Use short headings only if the answer has several parts.",
