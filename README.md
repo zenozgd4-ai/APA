@@ -6,13 +6,16 @@ The interface defaults to English. French is available from the language switch 
 
 ## Design
 
-The studio is drawn as a machine. Each technique is a part on a shaft, and the parts sit in the same order as the sections of the prompt. A part takes its shape from its settings: a tree has one lobe per branch, a bearing one ball per attempt, a guard one bolt per rule. The shaft turns while a prompt runs, and motion stops when the system asks for reduced motion.
+The studio is drawn as one engine, shown as a cutaway. Each technique is a part with its own place in it: the role is the block, the task the crankshaft, chain-of-thought the pistons, tree of thoughts the intake, self-consistency the flywheel, chaining the timing chain, examples the camshaft, sources the fuel injection, meta-prompting the air filter, guardrails the cylinder head, and structured output the gearbox. Some parts follow their settings: one intake branch and cylinder per path, one flywheel hole per attempt, one head bolt per rule, and one pair of gears per answer format.
+
+While the engine is off, the parts wait apart, each in front of its place. Switched on, they close up and the engine runs. The quality score sets how fast and how smoothly it turns. A part that is empty, or that the task needs and does not have, is red, smokes, and does not move; without a task nothing turns, and without an answer format the gearbox stays in neutral. Parts the task does not need are left in bare metal. The names stand in one list beside the engine: pointing at a name, or pressing it, brings its part forward and fades the others. When the system asks for reduced motion, the parts change place without moving.
 
 The renderer in `lib/machine`, the logo, and the styles were written for this project. It uses no third-party template or image. The fonts are Archivo and Red Hat Mono, both under the SIL Open Font License.
 
 ## What it does
 
-- **Studio**: write a task, turn techniques on, and assemble a full prompt with a quality score.
+- **Studio**: write a task, turn techniques on, and assemble a full prompt.
+- **Dials**: the quality score, and the four readings it is made of: clarity, assembly, reliability, and load. Each lost point is listed with a fix. The dials apply fixed rules to the prompt (`lib/engine/diagnose.ts`); they do not judge a model's answer.
 - **Auto-optimize**: the engine recommends techniques for the task type and rewrites the success criteria.
 - **Chains**: split the task into sequential steps, where each step output feeds the next.
 - **Lab**: compare a direct prompt with stronger styles on the same task.

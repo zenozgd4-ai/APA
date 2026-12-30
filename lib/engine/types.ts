@@ -49,17 +49,38 @@ export type PromptSpec = {
   consistencyRuns: number;
 };
 
+export type GaugeId = "clarity" | "assembly" | "reliability" | "load";
+
+/** One thing the engine inspects. Every gauge is the weighted share of its checks. */
 export type ScoreCheck = {
   id: string;
+  gauge: GaugeId;
   label: string;
   passed: boolean;
   weight: number;
+  /** Failing checks that share a repair are listed once. */
+  repair: string;
+};
+
+export type Repair = {
+  id: string;
+  gauge: GaugeId;
+  title: string;
   hint: string;
+  action: string;
+  /** Points the quality score gains once this is repaired. */
+  gain: number;
+  patch?: Partial<PromptSpec>;
+  /** Id of the field to edit after the patch. */
+  focus?: string;
 };
 
 export type PromptScore = {
   total: number;
+  gauges: Record<GaugeId, number>;
+  tokens: number;
   checks: ScoreCheck[];
+  repairs: Repair[];
   kind: TaskKind;
 };
 

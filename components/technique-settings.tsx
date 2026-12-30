@@ -12,7 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { SHAFT_ORDER } from "@/lib/engine/accents";
+import { PART_ORDER } from "@/lib/engine/accents";
 import { createId } from "@/lib/engine/spec";
 import { TECHNIQUE_MAP } from "@/lib/engine/techniques";
 import type { OutputFormat, PromptSpec, TechniqueId } from "@/lib/engine/types";
@@ -54,6 +54,7 @@ export function TechniqueSettings({ spec, update }: { spec: PromptSpec; update: 
         return (
           <Group key={id} id={id}>
             <Textarea
+              id="field-role"
               aria-label={t.role}
               value={spec.role}
               onChange={(event) => update("role", event.target.value)}
@@ -78,7 +79,7 @@ export function TechniqueSettings({ spec, update }: { spec: PromptSpec; update: 
               </Button>
             }
           >
-            {spec.documents.map((doc) => {
+            {spec.documents.map((doc, index) => {
               const patch = (change: Partial<typeof doc>) =>
                 update(
                   "documents",
@@ -106,6 +107,7 @@ export function TechniqueSettings({ spec, update }: { spec: PromptSpec; update: 
                     </Button>
                   </div>
                   <Textarea
+                    id={index === 0 ? "field-rag" : undefined}
                     aria-label={t.sourceBody}
                     value={doc.body}
                     placeholder={t.sourceBody}
@@ -133,7 +135,7 @@ export function TechniqueSettings({ spec, update }: { spec: PromptSpec; update: 
               </Button>
             }
           >
-            {spec.examples.map((example) => {
+            {spec.examples.map((example, index) => {
               const patch = (change: Partial<typeof example>) =>
                 update(
                   "examples",
@@ -145,6 +147,7 @@ export function TechniqueSettings({ spec, update }: { spec: PromptSpec; update: 
                 <div key={example.id} className="grid gap-2 pb-2">
                   <div className="flex gap-2">
                     <Input
+                      id={index === 0 ? "field-fewShot" : undefined}
                       aria-label={t.exampleInput}
                       value={example.input}
                       placeholder={t.exampleInput}
@@ -293,7 +296,7 @@ export function TechniqueSettings({ spec, update }: { spec: PromptSpec; update: 
     }
   }
 
-  const groups = SHAFT_ORDER.filter(
+  const groups = PART_ORDER.filter(
     (id): id is TechniqueId => id !== "task" && spec.techniques.includes(id),
   )
     .map(settingsFor)

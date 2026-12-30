@@ -1,9 +1,9 @@
 /**
  * A small software renderer for turned and milled parts.
  *
- * Every part is a set of 2D outlines (y up, z towards the viewer) extruded along
- * the shaft (x). The camera only yaws, so the shaft stays level on screen and
- * the front face of each part reads as an ellipse.
+ * Every solid is a 2D outline (y up, z towards the viewer) extruded along the
+ * crankshaft (x). The camera only yaws, so shafts stay level on screen and the
+ * end face of each round part reads as an ellipse.
  */
 export type Point = [y: number, z: number];
 
@@ -14,11 +14,18 @@ export type Solid = {
   paint?: string;
 };
 
-export type Placement = { x: number; y: number; scale: number; angle: number };
+export type Placement = {
+  x: number;
+  y: number;
+  scale: number;
+  angle: number;
+  /** Outline thickness in pixels. */
+  weight: number;
+};
 
 const YAW = 0.6;
-const COS = Math.cos(YAW);
-const SIN = Math.sin(YAW);
+export const COS = Math.cos(YAW);
+export const SIN = Math.sin(YAW);
 const CREASE = Math.cos((28 * Math.PI) / 180);
 
 export const INK = "#14332d";
@@ -45,11 +52,6 @@ function project(place: Placement, x: number, y: number, z: number): [number, nu
   return [place.x + place.scale * (x * COS - z * SIN), place.y - place.scale * y];
 }
 
-/** Horizontal distance on screen covered by `x` units along the shaft. */
-export function alongShaft(x: number, scale: number): number {
-  return x * COS * scale;
-}
-
 function rotate(points: Point[], angle: number): Point[] {
   const c = Math.cos(angle);
   const s = Math.sin(angle);
@@ -63,6 +65,15 @@ function isCounterClockwise(points: Point[]): boolean {
     area += y * nz - ny * z;
   });
   return area > 0;
+}
+
+function isConvex(points: Point[], turn: number): boolean {
+  const count = points.length;
+  return points.every(([y, z], index) => {
+    const [ny, nz] = points[(index + 1) % count] as Point;
+    const [my, mz] = points[(index + 2) % count] as Point;
+    return turn * ((ny - y) * (mz - nz) - (nz - z) * (my - ny)) > -1e-6;
+  });
 }
 
 function tracePath(ctx: CanvasRenderingContext2D, points: [number, number][]) {
@@ -100,47 +111,98 @@ export function drawSolid(
     return { from, to, ny: (turn * dz) / length, nz: (-turn * dy) / length };
   });
 
-  const order = sides
-    .map((side, index) => ({ side, index }))
-    .filter(({ side }) => side.nz > 0.01)
-    .sort((a, b) => a.side.from[1] + a.side.to[1] - (b.side.from[1] + b.side.to[1]));
+  const seen = sides
+    .map((side, index) => ({ side, index, fill: shade(paint, side.ny, side.nz) }))
+    .filter(({ side }) => side.nz > 0.01);
+  const convex = isConvex(points, turn);
+  if (!convex) {
+    // Teeth and lobes can cover each other, so the far ones go first.
+    seen.sort((a, b) => a.side.from[1] + a.side.to[1] - (b.side.from[1] + b.side.to[1]));
+  }
 
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
+  const at = (x: number, [y, z]: Point) => project(place, x, y, z);
 
-  for (const { side, index } of order) {
-    const { from, to } = side;
-    const fill = shade(paint, side.ny, side.nz);
-    const backFrom = project(place, solid.x0, from[0], from[1]);
-    const backTo = project(place, solid.x0, to[0], to[1]);
-    const frontTo = project(place, solid.x1, to[0], to[1]);
-    const frontFrom = project(place, solid.x1, from[0], from[1]);
-
-    tracePath(ctx, [backFrom, backTo, frontTo, frontFrom]);
-    ctx.closePath();
-    ctx.fillStyle = fill;
-    ctx.fill();
-    ctx.strokeStyle = fill;
-    ctx.lineWidth = 0.8;
-    ctx.stroke();
-
+  // Neighbours of one shade share a path. On a convex outline nothing overlaps,
+  // so all its edges can wait for one stroke at the end.
+  let edges = new Path2D();
+  const flush = () => {
     ctx.strokeStyle = line;
-    ctx.lineWidth = 1.4;
-    tracePath(ctx, [backFrom, backTo]);
-    ctx.stroke();
+    ctx.lineWidth = place.weight;
+    ctx.stroke(edges);
+    edges = new Path2D();
+  };
+  let group = new Path2D();
+  seen.forEach(({ side, index, fill }, position) => {
+    const { from, to } = side;
+    const backFrom = at(solid.x0, from);
+    const backTo = at(solid.x0, to);
+    group.moveTo(...backFrom);
+    group.lineTo(...backTo);
+    group.lineTo(...at(solid.x1, to));
+    group.lineTo(...at(solid.x1, from));
+    group.closePath();
 
+    edges.moveTo(...backFrom);
+    edges.lineTo(...backTo);
     const before = sides[(index - 1 + count) % count];
     const after = sides[(index + 1) % count];
     if (before && (before.nz <= 0.01 || before.ny * side.ny + before.nz * side.nz < CREASE)) {
-      tracePath(ctx, [backFrom, frontFrom]);
-      ctx.stroke();
+      edges.moveTo(...backFrom);
+      edges.lineTo(...at(solid.x1, from));
     }
     if (after && (after.nz <= 0.01 || after.ny * side.ny + after.nz * side.nz < CREASE)) {
-      tracePath(ctx, [backTo, frontTo]);
-      ctx.stroke();
+      edges.moveTo(...backTo);
+      edges.lineTo(...at(solid.x1, to));
     }
-  }
 
+    if (convex && seen[position + 1]?.fill === fill) return;
+    ctx.fillStyle = fill;
+    ctx.fill(group);
+    ctx.strokeStyle = fill;
+    ctx.lineWidth = 0.8;
+    ctx.stroke(group);
+    group = new Path2D();
+    if (!convex) flush();
+  });
+  if (convex) flush();
+
+  facePolygon(ctx, place, points, solid.x1, paint, line, true);
+}
+
+/**
+ * Thin toothed wheel. Its rim is swept as one dark shape instead of side by
+ * side, which takes three drawing calls for any number of teeth.
+ */
+export function drawGear(
+  ctx: CanvasRenderingContext2D,
+  solid: Solid,
+  place: Placement,
+  paint: string,
+  line: string,
+) {
+  const points = rotate(solid.outline, place.angle);
+  const outlineAt = (x: number) => {
+    const path = new Path2D();
+    points.forEach(([y, z], index) => {
+      if (index === 0) path.moveTo(...project(place, x, y, z));
+      else path.lineTo(...project(place, x, y, z));
+    });
+    path.closePath();
+    return path;
+  };
+  const steps = Math.max(2, Math.ceil(((solid.x1 - solid.x0) * COS * place.scale) / 1.5));
+  const rim = new Path2D();
+  for (let step = 0; step < steps; step += 1) {
+    rim.addPath(outlineAt(solid.x0 + ((solid.x1 - solid.x0) * step) / steps));
+  }
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = line;
+  ctx.lineWidth = place.weight;
+  ctx.stroke(outlineAt(solid.x0));
+  ctx.fillStyle = mix(paint, INK, 0.34);
+  ctx.fill(rim);
   facePolygon(ctx, place, points, solid.x1, paint, line, true);
 }
 
@@ -166,35 +228,9 @@ export function facePolygon(
   }
   if (line) {
     ctx.strokeStyle = line;
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = place.weight;
     ctx.stroke();
   }
-}
-
-export function drawBall(
-  ctx: CanvasRenderingContext2D,
-  place: Placement,
-  center: Point,
-  x: number,
-  radius: number,
-  paint: string,
-  line: string,
-) {
-  const [point] = rotate([center], place.angle);
-  if (!point) return;
-  const [cx, cy] = project(place, x, point[0], point[1]);
-  const r = radius * place.scale;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fillStyle = paint;
-  ctx.fill();
-  ctx.strokeStyle = line;
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(cx + r * 0.25, cy - r * 0.32, r * 0.28, 0, Math.PI * 2);
-  ctx.fillStyle = "#ffffff";
-  ctx.fill();
 }
 
 /* ---------- Outlines ---------- */
@@ -203,17 +239,6 @@ export function circle(radius: number, steps = 48, center: Point = [0, 0]): Poin
   return Array.from({ length: steps }, (_, index) => {
     const a = (index / steps) * Math.PI * 2;
     return [center[0] + Math.cos(a) * radius, center[1] + Math.sin(a) * radius];
-  });
-}
-
-/** Clover outline with one lobe per branch. */
-export function lobes(count: number, inner: number, outer: number): Point[] {
-  const steps = 96;
-  return Array.from({ length: steps }, (_, index) => {
-    const a = (index / steps) * Math.PI * 2;
-    const wave = (Math.cos(a * count) + 1) / 2;
-    const radius = inner + (outer - inner) * Math.pow(wave, 0.7);
-    return [Math.cos(a) * radius, Math.sin(a) * radius];
   });
 }
 
@@ -234,28 +259,4 @@ export function sprocket(teeth: number, root: number, tip: number): Point[] {
     }
   }
   return points;
-}
-
-export function polygon(sides: number, radius: number, phase = 0): Point[] {
-  return Array.from({ length: sides }, (_, index) => {
-    const a = phase + (index / sides) * Math.PI * 2;
-    return [Math.cos(a) * radius, Math.sin(a) * radius];
-  });
-}
-
-/** Rectangle with clipped corners, centred on [y, z]. */
-export function plate(height: number, width: number, clip: number, center: Point = [0, 0]): Point[] {
-  const h = height / 2;
-  const w = width / 2;
-  const corners: Point[] = [
-    [h - clip, w],
-    [h, w - clip],
-    [h, -w + clip],
-    [h - clip, -w],
-    [-h + clip, -w],
-    [-h, -w + clip],
-    [-h, w - clip],
-    [-h + clip, w],
-  ];
-  return corners.map(([y, z]) => [y + center[0], z + center[1]]);
 }

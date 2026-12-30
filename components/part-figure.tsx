@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { SAMPLE_TASKS } from "@/lib/engine/samples";
 import type { TechniqueId } from "@/lib/engine/types";
-import { drawPart } from "@/lib/machine/parts";
+import { drawPartFigure } from "@/lib/machine/parts";
 
 const SIZE = 132;
 const FIGURE_SPEC = {
@@ -11,7 +11,7 @@ const FIGURE_SPEC = {
   outputFormat: "table" as const,
 };
 
-/** One painted part on its own, for the guide. */
+/** One painted engine part on its own, for the guide. */
 export function PartFigure({ id }: { id: TechniqueId }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
@@ -24,7 +24,7 @@ export function PartFigure({ id }: { id: TechniqueId }) {
     canvas.height = SIZE * ratio;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, SIZE, SIZE);
-    drawPart(ctx, id, FIGURE_SPEC, { x: SIZE / 2 - 4, y: SIZE / 2, scale: 1.04, angle: -0.35 }, 1);
+    drawPartFigure(ctx, id, FIGURE_SPEC, SIZE, 1);
   }, [id]);
 
   return (
