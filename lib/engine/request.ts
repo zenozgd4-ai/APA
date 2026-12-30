@@ -41,7 +41,7 @@ const NUMBER_WORDS =
   "deux|trois|quatre|cinq|six|sept|huit|neuf|dix|douze|quinze|vingt|two|three|four|five|seven|eight|nine|ten|twelve|fifteen|twenty";
 /** "Three slogans", "10 names": how many are wanted. "9 h" or "4 people" is about something else. */
 const COUNT = new RegExp(
-  `(?<![\\p{L}\\d])(?:\\d+|${NUMBER_WORDS})\\s+(?!(?:heures?|jours?|ans|mois|semaines?|minutes?|personnes?|euros?|dollars?|fois|invités|enfants|hours?|days?|years?|months?|weeks?|minutes?|people|persons?|times|guests|children)(?!\\p{L}))\\p{L}{3,}[sx](?!\\p{L})`,
+  `(?<![\\p{L}\\d])(?:\\d+|${NUMBER_WORDS})\\s+(?!(?:heures?|jours?|ans|mois|semaines?|minutes?|personnes?|adultes|élèves|convives|amis|joueurs|euros?|dollars?|kilos|grammes|litres|mètres|kilomètres|fois|invités|enfants|adults|students|friends|players|hours?|days?|years?|months?|weeks?|minutes?|people|persons?|times|guests|children)(?!\\p{L}))\\p{L}{3,}[sx](?!\\p{L})`,
   "iu",
 );
 
