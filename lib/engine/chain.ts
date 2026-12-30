@@ -3,6 +3,8 @@ import { cloneSpec } from "./spec";
 import { tx } from "./text";
 import type { AssembledChainStep, ChainStep, Locale, PromptSpec } from "./types";
 
+const PREVIOUS_OUTPUT = "<<<PREVIOUS_OUTPUT>>>";
+
 export function defaultChain(locale: Locale): ChainStep[] {
   if (locale === "fr") {
     return [
@@ -22,7 +24,7 @@ export function defaultChain(locale: Locale): ChainStep[] {
         id: "step-deliver",
         title: "Livrer",
         instruction:
-          "Rédigez la recommandation finale à partir de l'analyse précédente. Gardez-la structurée et citez les faits qui l'appuient.",
+          "Rédigez le résultat demandé par la tâche, en vous appuyant sur l'analyse précédente. Si c'est une recommandation, citez les faits qui l'appuient.",
       },
     ];
   }
@@ -43,7 +45,7 @@ export function defaultChain(locale: Locale): ChainStep[] {
       id: "step-deliver",
       title: "Deliver",
       instruction:
-        "Write the final recommendation from the previous analysis. Keep it structured and cite the supporting facts.",
+        "Write the result the task asks for, based on the previous analysis. If it is a recommendation, cite the facts that support it.",
     },
   ];
 }
@@ -64,8 +66,8 @@ export function assembleChain(
           )
         : tx(
             spec.locale,
-            `The input to this step is the output of the previous step "${steps[index - 1]?.title ?? ""}". Use it as given.`,
-            `L'entrée de cette étape est la sortie de l'étape précédente « ${steps[index - 1]?.title ?? ""} ». Utilisez-la telle quelle.`,
+            `Here is the output of the previous step, to work from:\n<previous_step>\n${PREVIOUS_OUTPUT}\n</previous_step>`,
+            `Voici la sortie de l'étape précédente, comme base de travail :\n<etape_precedente>\n${PREVIOUS_OUTPUT}\n</etape_precedente>`,
           );
 
     stepSpec.task = [
@@ -78,25 +80,16 @@ export function assembleChain(
       ),
       step.instruction.trim(),
       previous,
-      index === 0
-        ? ""
-        : tx(
-            spec.locale,
-            "Place the previous step output inside the block:\n<<<PREVIOUS_OUTPUT>>>",
-            "Placez la sortie de l'étape précédente dans le bloc :\n<<<PREVIOUS_OUTPUT>>>",
-          ),
     ]
       .filter((line) => line !== "")
       .join("\n");
 
     return {
       ...step,
-      prompt: assemblePrompt(stepSpec),
+      prompt: assemblePrompt(stepSpec, index === steps.length - 1),
     };
   });
 }
-
-const PREVIOUS_OUTPUT = "<<<PREVIOUS_OUTPUT>>>";
 
 export function fillPreviousOutput(prompt: string, output: string): string {
   // A function, because "$&" and "$$" in a plain replacement string are rewritten.

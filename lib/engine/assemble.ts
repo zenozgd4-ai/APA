@@ -18,13 +18,14 @@ function section(title: string, body: string): string {
   return `## ${title}\n${body.trim()}`;
 }
 
-export function assemblePrompt(spec: PromptSpec): string {
-  return assembleSections(spec)
+/** `lastStep` is for the step that ends a chain: its output goes to the reader, not to a next step. */
+export function assemblePrompt(spec: PromptSpec, lastStep = false): string {
+  return assembleSections(spec, lastStep)
     .map((block) => block.text)
     .join("\n\n");
 }
 
-export function assembleSections(spec: PromptSpec): PromptSection[] {
+export function assembleSections(spec: PromptSpec, lastStep = false): PromptSection[] {
   const locale = spec.locale;
   const blocks: PromptSection[] = [];
   const add = (id: string, parts: PartId[], text: string) => {
@@ -173,11 +174,17 @@ export function assembleSections(spec: PromptSpec): PromptSection[] {
     add("chaining", ["chaining"],
       section(
         tx(locale, "Chaining note", "Note de chaînage"),
-        tx(
-          locale,
-          "This task is one step in a chain. Complete only this step, and return an output that can feed the next step without extra commentary.",
-          "Cette tâche est une étape d'une chaîne. Terminez uniquement cette étape et renvoyez une sortie utilisable par l'étape suivante, sans commentaire superflu.",
-        ),
+        lastStep
+          ? tx(
+              locale,
+              "This is the last step of a chain. Give only its result, ready to use. The notes from earlier steps are there to help you write it: do not repeat them.",
+              "Ceci est la dernière étape d'une chaîne. Donnez seulement son résultat, prêt à utiliser. Les notes des étapes précédentes vous aident à l'écrire : ne les recopiez pas.",
+            )
+          : tx(
+              locale,
+              "This task is one step in a chain. Complete only this step, and return an output that can feed the next step without extra commentary.",
+              "Cette tâche est une étape d'une chaîne. Terminez uniquement cette étape et renvoyez une sortie utilisable par l'étape suivante, sans commentaire superflu.",
+            ),
       ),
     );
   }
