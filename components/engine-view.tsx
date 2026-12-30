@@ -14,31 +14,32 @@ type EngineViewProps = {
   spec: PromptSpec;
   states: Record<PartId, PartState>;
   score: number;
-  /** A prompt is being run, so the engine turns whatever the switch says. */
-  busy: boolean;
+  /** Switched on with its own button, or by running the prompt. */
+  on: boolean;
   /** Part in focus: the one pointed at, or else the pinned one. */
   active: PartId | null;
   pinned: PartId | null;
   onHover: (id: PartId | null) => void;
   onPin: (id: PartId | null) => void;
+  onSwitch: (on: boolean) => void;
 };
 
 export function EngineView({
   spec,
   states,
   score,
-  busy,
+  on,
   active,
   pinned,
   onHover,
   onPin,
+  onSwitch,
 }: EngineViewProps) {
   const { locale, t } = useLocale();
   const rootRef = useRef<HTMLDivElement>(null);
   const namesRef = useRef<HTMLUListElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [scene, setScene] = useState<EngineScene | null>(null);
-  const [on, setOn] = useState(false);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -66,8 +67,8 @@ export function EngineView({
 
   const hasTask = states.task === "working";
   useEffect(() => {
-    scene?.update({ spec, states, score, on, busy, active });
-  }, [scene, spec, states, score, on, busy, active]);
+    scene?.update({ spec, states, score, on, active });
+  }, [scene, spec, states, score, on, active]);
 
   // A pinned part is let go by a press anywhere outside the engine.
   useEffect(() => {
@@ -149,7 +150,7 @@ export function EngineView({
             </span>
           ) : null}
         </p>
-        <Button variant="outline" onClick={() => setOn(!on)}>
+        <Button variant="outline" onClick={() => onSwitch(!on)}>
           {on ? <Square aria-hidden="true" /> : <Play aria-hidden="true" />}
           {on ? t.engineStop : t.engineStart}
         </Button>

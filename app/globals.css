@@ -387,6 +387,97 @@
     overflow-wrap: anywhere;
   }
 
+  .answer {
+    border-radius: var(--radius);
+    background: var(--sheet);
+    padding: 0.875rem 1rem;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+  .answer > * + *,
+  .answer li > * + *,
+  .answer blockquote > * + * {
+    margin-top: 0.75rem;
+  }
+  .answer :is(h4, h5, h6) {
+    font-weight: 650;
+    line-height: 1.35;
+  }
+  .answer h4 {
+    font-size: 1.125rem;
+  }
+  .answer h5 {
+    font-size: 1rem;
+  }
+  .answer > * + :is(h4, h5, h6) {
+    margin-top: 1.25rem;
+  }
+  .answer > :is(h4, h5, h6) + * {
+    margin-top: 0.375rem;
+  }
+  .answer :is(ul, ol) {
+    padding-inline-start: 1.5rem;
+  }
+  .answer ul {
+    list-style: disc;
+  }
+  .answer ol {
+    list-style: decimal;
+  }
+  .answer li + li,
+  .answer li > :is(ul, ol) {
+    margin-top: 0.25rem;
+  }
+  .answer li::marker {
+    color: var(--ink-soft);
+  }
+  .answer .contains-task-list {
+    list-style: none;
+    padding-inline-start: 0;
+  }
+  .answer blockquote {
+    border-inline-start: 3px solid var(--border);
+    padding-inline-start: 0.75rem;
+  }
+  .answer hr {
+    border-top: 1px solid var(--border);
+  }
+  .answer a {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .answer :is(code, pre) {
+    font-family: var(--font-red-hat-mono), ui-monospace, monospace;
+    font-size: 0.8125rem;
+  }
+  .answer :not(pre) > code {
+    border-radius: 3px;
+    background: var(--card);
+    padding: 0.0625rem 0.25rem;
+  }
+  .answer pre {
+    overflow-x: auto;
+    border-radius: 0.25rem;
+    background: var(--card);
+    padding: 0.625rem 0.75rem;
+  }
+  .answer-table {
+    overflow-x: auto;
+  }
+  .answer :is(th, td) {
+    min-width: 7rem;
+    border: 1px solid var(--border);
+    padding: 0.375rem 0.625rem;
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: break-word;
+  }
+  .answer th {
+    background: var(--card);
+    font-weight: 650;
+  }
+
   .result-tag {
     border: 1.4px solid var(--ink);
     border-radius: 999px;

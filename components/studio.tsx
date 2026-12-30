@@ -51,6 +51,7 @@ export function Studio() {
   const [hovered, setHovered] = useState<PartId | null>(null);
   const [pinned, setPinned] = useState<PartId | null>(null);
   const active = hovered ?? pinned;
+  const [engineOn, setEngineOn] = useState(false);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState("");
   const [result, setResult] = useState<RunResult | null>(null);
@@ -94,6 +95,7 @@ export function Studio() {
       return;
     }
     setRunning(true);
+    setEngineOn(true);
     setRunError("");
     try {
       setResult(await requestRun(spec, assembled));
@@ -130,11 +132,12 @@ export function Studio() {
           spec={spec}
           states={states}
           score={score.total}
-          busy={running}
+          on={engineOn}
           active={active}
           pinned={pinned}
           onHover={setHovered}
           onPin={setPinned}
+          onSwitch={setEngineOn}
         />
         <Instruments score={score} />
       </div>
@@ -243,7 +246,7 @@ export function Studio() {
           ) : null}
 
           {result ? (
-            <RunOutput result={result} className="max-h-96 overflow-auto" />
+            <RunOutput result={result} />
           ) : (
             <p className="text-sm text-muted-foreground">{live ? t.liveMode : t.sampleMode}</p>
           )}

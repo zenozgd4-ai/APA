@@ -25,8 +25,6 @@ const ASSEMBLE_SECONDS = 1.7;
 const SEPARATE_SECONDS = 1.1;
 /** Share of the assembly that one part needs to reach its place. */
 const TRAVEL = 0.42;
-/** A prompt run is short, so the engine turns at least this long for it. */
-const RUN_SECONDS = 5;
 
 /** Room kept free around the engine, for warnings and thick outlines. */
 const MARGIN = 6;
@@ -38,8 +36,6 @@ export type SceneInput = {
   score: number;
   /** The engine is switched on. */
   on: boolean;
-  /** A prompt is being run. */
-  busy: boolean;
   /** Part in focus. The others fade back. */
   active: PartId | null;
 };
@@ -83,7 +79,6 @@ export class EngineScene {
   private crank = 0.5;
   private wheel = 0;
   private time = 0;
-  private runLeft = 0;
   private frame = 0;
   private last = 0;
   private width = 0;
@@ -126,7 +121,6 @@ export class EngineScene {
   }
 
   update(input: SceneInput) {
-    if (input.busy && !this.input?.busy) this.runLeft = RUN_SECONDS;
     this.input = input;
     if (this.still) {
       // Reduced motion: show the result of each step without the way there.
@@ -188,7 +182,6 @@ export class EngineScene {
     const input = this.input;
     if (!input) return;
     this.time += dt;
-    this.runLeft = Math.max(0, this.runLeft - dt);
 
     let moving = false;
     const ease = 1 - Math.exp(-dt * 8);
@@ -203,7 +196,7 @@ export class EngineScene {
       }
     }
 
-    const on = input.on || input.busy || this.runLeft > 0;
+    const { on } = input;
     if (on) this.fit = Math.min(1, this.fit + dt / ASSEMBLE_SECONDS);
     // The parts only let go once the crank stands still.
     else if (this.drive === 0) this.fit = Math.max(0, this.fit - dt / SEPARATE_SECONDS);
@@ -212,7 +205,7 @@ export class EngineScene {
     this.drive += (turning - this.drive) * (1 - Math.exp(-dt * (turning ? 1.6 : 4)));
     if (this.drive < 0.02 && !turning) this.drive = 0;
     const settled = this.fit === (on ? 1 : 0) && this.drive === 0 && turning === 0;
-    if (!settled || this.runLeft > 0) moving = true;
+    if (!settled) moving = true;
 
     const quality = input.score / 100;
     const misfire =
