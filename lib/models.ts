@@ -78,16 +78,24 @@ async function callAnthropic(key: string, prompt: string): Promise<string> {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: "claude-3-5-haiku-latest",
-      max_tokens: 1200,
+      model: "claude-haiku-5-5",
+      // This model thinks before it answers, and that counts towards the limit.
+      max_tokens: 4000,
+      output_config: { effort: "medium" },
       messages: [{ role: "user", content: prompt }],
     }),
   });
   if (!response.ok) throw new Error(`anthropic failed: ${response.status}`);
   const data = (await response.json()) as {
     content?: { type?: string; text?: string }[];
+    stop_reason?: string;
   };
-  const text = data.content?.find((part) => part.type === "text")?.text?.trim();
+  if (data.stop_reason === "refusal") throw new Error("anthropic refused");
+  const text = data.content
+    ?.filter((part) => part.type === "text")
+    .map((part) => part.text ?? "")
+    .join("")
+    .trim();
   if (!text) throw new Error("empty anthropic");
   return text;
 }
