@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { CopyButton } from "@/components/copy-button";
 import { EngineView } from "@/components/engine-view";
 import { Instruments } from "@/components/instruments";
+import { useOwnKey } from "@/components/own-key";
 import { PartsTray } from "@/components/parts-tray";
 import { useLocale } from "@/components/providers";
 import { Repairs } from "@/components/repairs";
@@ -58,6 +59,7 @@ export function Studio() {
   const [saveOpen, setSaveOpen] = useState(false);
   const [saveName, setSaveName] = useState("");
   const [live, setLive] = useState(false);
+  const own = useOwnKey();
 
   useEffect(() => {
     fetch("/api/status")
@@ -248,7 +250,13 @@ export function Studio() {
           {result ? (
             <RunOutput result={result} />
           ) : (
-            <p className="text-sm text-muted-foreground">{live ? t.liveMode : t.sampleMode}</p>
+            <p className="text-sm text-muted-foreground">
+              {own
+                ? t.ownMode.replace("{service}", own.service)
+                : live
+                  ? t.liveMode
+                  : t.sampleMode}
+            </p>
           )}
 
           <div className="prompt-sheet" tabIndex={0} role="region" aria-label={t.assembled}>

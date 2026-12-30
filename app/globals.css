@@ -136,6 +136,13 @@
     background: var(--sheet);
   }
 
+  /* On a phone the header has room for one: the language to switch to. */
+  @media (width < 40rem) {
+    .language button[aria-pressed="true"] {
+      display: none;
+    }
+  }
+
   /* ---------- Engine room ---------- */
   .engine-room {
     display: grid;

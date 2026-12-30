@@ -1,5 +1,6 @@
 /**
- * Finds the AI key among the server's variables, whatever its name, and the service it belongs to.
+ * Finds the service an AI key belongs to: a key among the server's variables, whatever its name,
+ * or one that a visitor brings.
  * A key goes only to the service it was recognised for: one that fits none is never sent anywhere.
  */
 
@@ -64,14 +65,38 @@ function namesKey(variable: string, service: RegExp): boolean {
   );
 }
 
-function clean(value: string | undefined): string {
+/** The services a visitor can pick for a key that its form does not give away. */
+export const SERVICES = KNOWN.map(({ label }) => label).sort((a, b) => a.localeCompare(b, "en"));
+
+export function cleanKey(value: string | undefined): string {
   return (value ?? "").trim().replace(/^(["'])(.*)\1$/, "$2").trim();
+}
+
+export function isKey(value: string): boolean {
+  return /^[\x21-\x7e]{16,400}$/.test(value) && !value.includes("://");
+}
+
+/** The service a key belongs to, from the way it starts. */
+export function recogniseKey(key: string): string | null {
+  return isKey(key) ? (KNOWN.find((item) => item.key?.test(key))?.label ?? null) : null;
+}
+
+/**
+ * The key a visitor sent with a run. Only the services listed here can be called with it: an
+ * address of the visitor's choice would turn this server into a relay to any machine.
+ */
+export function visitorKey(sent: { key?: unknown; service?: unknown }): ActiveKey | null {
+  const key = typeof sent.key === "string" ? cleanKey(sent.key) : "";
+  if (!isKey(key)) return null;
+  const label = recogniseKey(key) ?? sent.service;
+  const provider = KNOWN.find((item) => item.label === label);
+  return provider ? { provider, key } : null;
 }
 
 /** Any other service that speaks the common format: AI_API_KEY with AI_BASE_URL. */
 function customKey(env: NodeJS.ProcessEnv): ActiveKey | null {
-  const key = clean(env.AI_API_KEY);
-  const url = clean(env.AI_BASE_URL).replace(/\/(?:chat\/completions\/?)?$/, "");
+  const key = cleanKey(env.AI_API_KEY);
+  const url = cleanKey(env.AI_BASE_URL).replace(/\/(?:chat\/completions\/?)?$/, "");
   if (!key || !url.startsWith("https://")) return null;
   try {
     return { provider: { label: new URL(url).hostname, url, models: [] }, key };
@@ -86,8 +111,8 @@ export function activeKey(env: NodeJS.ProcessEnv = process.env): ActiveKey | nul
 
   const found = new Map<Known, string>();
   for (const [variable, raw] of Object.entries(env)) {
-    const key = clean(raw);
-    if (key.length < 16 || /\s|:\/\//.test(key)) continue;
+    const key = cleanKey(raw);
+    if (!isKey(key)) continue;
     const name = variable.toUpperCase();
     // The key itself says more than its name: a variable can be reused for another service.
     const provider =

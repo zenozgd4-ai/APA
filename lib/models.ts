@@ -15,8 +15,18 @@ const MAX_PARTS = 3;
 const MODEL_WAIT = 60_000;
 const MAX_TRIES = 4;
 
+/** Why there is no answer, when it is something the owner of the key can put right. */
+export type Refusal = "key" | "credit";
+
 /** The AI service was called and gave no usable answer. */
-export class ProviderError extends Error {}
+export class ProviderError extends Error {
+  constructor(
+    label: string,
+    readonly refusal?: Refusal,
+  ) {
+    super(`${label}: ${refusal ?? "no answer"}`);
+  }
+}
 
 export function modelStatus(): { live: boolean; provider: string | null } {
   const active = activeKey();
@@ -24,13 +34,18 @@ export function modelStatus(): { live: boolean; provider: string | null } {
 }
 
 /** Only Claude opens web pages by itself. */
-export function opensPages(): boolean {
-  return activeKey()?.provider.label === CLAUDE;
+export function opensPages(own?: ActiveKey): boolean {
+  return (own ?? activeKey())?.provider.label === CLAUDE;
 }
 
-export async function runPrompt(spec: PromptSpec, assembled: string): Promise<RunResult> {
+/** Runs with the visitor's own key when there is one. It never falls back on the site's key. */
+export async function runPrompt(
+  spec: PromptSpec,
+  assembled: string,
+  own?: ActiveKey,
+): Promise<RunResult> {
   const prompt = assembled.slice(0, MAX_PROMPT);
-  const active = activeKey();
+  const active = own ?? activeKey();
   if (!active) {
     return { mode: "sample", provider: null, text: mockRun(spec, prompt) };
   }
@@ -41,7 +56,11 @@ export async function runPrompt(spec: PromptSpec, assembled: string): Promise<Ru
     const { text, read } =
       label === CLAUDE
         ? await callAnthropic(active.key, prompt, open, spec.locale)
-        : { text: await callCompatible(active, prompt), read: [] };
+        : {
+            // AI_MODEL is a choice made for the site's own key.
+            text: await callCompatible(active, prompt, own ? undefined : process.env.AI_MODEL),
+            read: [],
+          };
     const opened = new Set(read.map(pageKey));
     const unread = [...open, ...left].filter((page) => !opened.has(pageKey(page)));
     const pages = read.length + unread.length > 0 ? { read, unread } : undefined;
@@ -49,7 +68,7 @@ export async function runPrompt(spec: PromptSpec, assembled: string): Promise<Ru
   } catch (cause) {
     // Status only: a provider's own message can repeat part of the key.
     console.error("Live run failed:", cause instanceof Error ? cause.message : "unknown");
-    throw new ProviderError(label);
+    throw cause instanceof ProviderError ? cause : new ProviderError(label);
   }
 }
 
@@ -57,20 +76,28 @@ export async function runPrompt(spec: PromptSpec, assembled: string): Promise<Ru
 const answered = new Map<string, string>();
 
 /** Tries the models of a service one after the other, until one gives an answer. */
-async function callCompatible({ provider, key }: ActiveKey, prompt: string): Promise<string> {
+async function callCompatible(
+  { provider, key }: ActiveKey,
+  prompt: string,
+  chosen?: string,
+): Promise<string> {
   const { label, url } = provider;
   const headers = { Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
-  const queue = [process.env.AI_MODEL?.trim(), answered.get(label), ...provider.models].filter(
+  const queue = [chosen?.trim(), answered.get(label), ...provider.models].filter(
     (model): model is string => Boolean(model),
   );
   const tried = new Set<string>();
+  const problems: (number | string)[] = [];
   let listed = false;
 
   while (tried.size < MAX_TRIES) {
     if (queue.length === 0) {
       if (listed) break;
       listed = true;
-      queue.push(...(await listModels(`${url}/models`, headers)));
+      const list = await listModels(`${url}/models`, headers);
+      // Only the key was sent: some services answer 400 to a wrong one.
+      if (list.problem === 400 || list.problem === 401) problems.push(401);
+      queue.push(...list.models);
       continue;
     }
     const model = queue.shift()!;
@@ -83,20 +110,31 @@ async function callCompatible({ provider, key }: ActiveKey, prompt: string): Pro
       return outcome.text;
     }
     console.error(`${label} ${model}:`, outcome.problem);
+    problems.push(outcome.problem);
     // The key itself is refused: no other model will do better.
     if (outcome.problem === 401) break;
   }
-  throw new Error(`${label}: no answer`);
+  throw new ProviderError(label, refusalOf(problems));
 }
 
-async function listModels(url: string, headers: Record<string, string>): Promise<string[]> {
+function refusalOf(problems: (number | string)[]): Refusal | undefined {
+  if (problems.includes(401)) return "key";
+  if (problems.some((problem) => problem === 402 || problem === 429)) return "credit";
+  // A single 403 can be about one model. All of them is about the key.
+  return problems.length > 0 && problems.every((problem) => problem === 403) ? "key" : undefined;
+}
+
+async function listModels(
+  url: string,
+  headers: Record<string, string>,
+): Promise<{ models: string[]; problem?: number }> {
   try {
     const response = await fetch(url, { headers, signal: AbortSignal.timeout(10_000) });
-    if (!response.ok) return [];
+    if (!response.ok) return { models: [], problem: response.status };
     const data = (await response.json()) as { data?: { id: string }[] } | { id: string }[];
-    return pickModels(Array.isArray(data) ? data : (data.data ?? []));
+    return { models: pickModels(Array.isArray(data) ? data : (data.data ?? [])) };
   } catch {
-    return [];
+    return { models: [] };
   }
 }
 
@@ -212,7 +250,11 @@ async function callAnthropic(
       console.error("Page reading refused: 400");
       return callAnthropic(key, prompt, [], locale);
     }
-    if (!response.ok) throw new Error(`anthropic failed: ${response.status}`);
+    if (!response.ok) {
+      // An empty account answers 400 here, and only the message tells. It is read, never logged.
+      const unpaid = response.status === 400 && /credit balance/i.test(await response.text());
+      throw new ProviderError(CLAUDE, refusalOf([unpaid ? 402 : response.status]));
+    }
     const data = (await response.json()) as AnthropicMessage;
     if (data.stop_reason === "refusal") throw new Error("anthropic refused");
     blocks.push(...(data.content ?? []));

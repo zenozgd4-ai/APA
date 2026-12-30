@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import { useState } from "react";
+import { OwnKeyButton } from "@/components/own-key";
 import { useLocale } from "@/components/providers";
 import { Button } from "@/components/ui/button";
 import {
@@ -80,6 +81,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
             ))}
           </div>
+          <OwnKeyButton />
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger
               render={<Button variant="outline" size="icon" className="lg:hidden" />}
