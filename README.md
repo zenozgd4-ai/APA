@@ -4,6 +4,12 @@ A workbench for advanced prompt engineering. It gathers ten techniques in one st
 
 The interface defaults to English. French is available from the language switch in the header.
 
+## Design
+
+The studio is drawn as a machine. Each technique is a part on a shaft, and the parts sit in the same order as the sections of the prompt. A part takes its shape from its settings: a tree has one lobe per branch, a bearing one ball per attempt, a guard one bolt per rule. The shaft turns while a prompt runs, and motion stops when the system asks for reduced motion.
+
+The renderer in `lib/machine`, the logo, and the styles were written for this project. It uses no third-party template or image. The fonts are Archivo and Red Hat Mono, both under the SIL Open Font License.
+
 ## What it does
 
 - **Studio**: write a task, turn techniques on, and assemble a full prompt with a quality score.

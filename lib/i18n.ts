@@ -4,6 +4,16 @@ export const copy = {
   en: {
     product: "Advanced Prompt Angine",
     tagline: "Advanced prompt engineering engine",
+    headline: "Build your prompt part by part",
+    subline:
+      "Click a part to fit it on the shaft or take it off. The prompt follows the same order, left to right.",
+    taskNote: "The core of the prompt. Every other part works on this.",
+    promptNote: "Each colour shows the part that wrote the section.",
+    characters: "characters",
+    startSample: "Start from a sample",
+    settings: "Part settings",
+    result: "Result",
+    checksMet: "checks met",
     studio: "Studio",
     chains: "Chains",
     lab: "Lab",
@@ -84,6 +94,16 @@ export const copy = {
   fr: {
     product: "Advanced Prompt Angine",
     tagline: "Moteur d'ingénierie de prompts avancée",
+    headline: "Assemblez votre prompt pièce par pièce",
+    subline:
+      "Cliquez sur une pièce pour la monter sur l'arbre ou la retirer. Le prompt suit le même ordre, de gauche à droite.",
+    taskNote: "Le cœur du prompt. Toutes les autres pièces travaillent dessus.",
+    promptNote: "Chaque couleur indique la pièce qui a écrit la section.",
+    characters: "caractères",
+    startSample: "Partir d'un exemple",
+    settings: "Réglages des pièces",
+    result: "Résultat",
+    checksMet: "contrôles validés",
     studio: "Studio",
     chains: "Chaînes",
     lab: "Labo",

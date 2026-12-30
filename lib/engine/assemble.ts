@@ -1,17 +1,36 @@
 import { TECHNIQUE_MAP } from "./techniques";
 import { tx } from "./text";
-import type { Locale, PromptSpec } from "./types";
+import type { PartId } from "./accents";
+import type { Locale, PromptSpec, TechniqueId } from "./types";
+
+export type PromptSection = {
+  id: string;
+  /** Parts of the engine that wrote this section. */
+  parts: PartId[];
+  text: string;
+};
+
+const REASONING: TechniqueId[] = ["cot", "tot", "selfConsistency"];
 
 function section(title: string, body: string): string {
   return `## ${title}\n${body.trim()}`;
 }
 
 export function assemblePrompt(spec: PromptSpec): string {
+  return assembleSections(spec)
+    .map((block) => block.text)
+    .join("\n\n");
+}
+
+export function assembleSections(spec: PromptSpec): PromptSection[] {
   const locale = spec.locale;
-  const blocks: string[] = [];
+  const blocks: PromptSection[] = [];
+  const add = (id: string, parts: PartId[], text: string) => {
+    blocks.push({ id, parts, text });
+  };
   const enabled = new Set(spec.techniques);
 
-  blocks.push(
+  add("intro", [],
     tx(
       locale,
       "# Advanced engineered prompt\nTreat this as a directed task. Follow the sections below and do not cross the constraints.",
@@ -20,11 +39,11 @@ export function assemblePrompt(spec: PromptSpec): string {
   );
 
   if (enabled.has("role") && spec.role.trim()) {
-    blocks.push(section(tx(locale, "Role", "Rôle"), spec.role.trim()));
+    add("role", ["role"],section(tx(locale, "Role", "Rôle"), spec.role.trim()));
   }
 
   if (enabled.has("meta")) {
-    blocks.push(
+    add("meta", ["meta"],
       section(
         tx(locale, "Meta-prompt", "Méta-prompt"),
         tx(
@@ -36,7 +55,7 @@ export function assemblePrompt(spec: PromptSpec): string {
     );
   }
 
-  blocks.push(
+  add("task", ["task"],
     section(
       tx(locale, "Task", "Tâche"),
       spec.task.trim() || tx(locale, "[Write the task here]", "[Écrivez la tâche ici]"),
@@ -58,7 +77,7 @@ export function assemblePrompt(spec: PromptSpec): string {
                 `### ${tx(locale, "Source", "Source")} ${index + 1}: ${doc.title.trim() || tx(locale, "Untitled", "Sans titre")}\n${doc.body.trim()}`,
             )
             .join("\n\n");
-    blocks.push(
+    add("rag", ["rag"],
       section(
         tx(locale, "Retrieved sources", "Sources récupérées"),
         `${body}\n\n${tx(
@@ -87,7 +106,7 @@ export function assemblePrompt(spec: PromptSpec): string {
                 `${tx(locale, "Example", "Exemple")} ${index + 1}\n${tx(locale, "Input", "Entrée")}: ${example.input.trim()}\n${tx(locale, "Output", "Sortie")}: ${example.output.trim()}`,
             )
             .join("\n\n");
-    blocks.push(section(tx(locale, "Pattern examples", "Exemples de forme"), body));
+    add("fewShot", ["fewShot"],section(tx(locale, "Pattern examples", "Exemples de forme"), body));
   }
 
   const reasoning: string[] = [];
@@ -119,13 +138,13 @@ export function assemblePrompt(spec: PromptSpec): string {
     );
   }
   if (reasoning.length > 0) {
-    blocks.push(
+    add("reasoning", REASONING.filter((id) => enabled.has(id)),
       section(tx(locale, "Reasoning protocol", "Protocole de raisonnement"), reasoning.join("\n")),
     );
   }
 
   if (enabled.has("chaining")) {
-    blocks.push(
+    add("chaining", ["chaining"],
       section(
         tx(locale, "Chaining note", "Note de chaînage"),
         tx(
@@ -140,7 +159,7 @@ export function assemblePrompt(spec: PromptSpec): string {
   if (enabled.has("constraints")) {
     const rules = spec.constraints.map((rule) => rule.trim()).filter(Boolean);
     if (rules.length > 0) {
-      blocks.push(
+      add("constraints", ["constraints"],
         section(
           tx(locale, "Constraints and guardrails", "Contraintes et garde-fous"),
           rules.map((rule, index) => `${index + 1}. ${rule}`).join("\n"),
@@ -150,21 +169,21 @@ export function assemblePrompt(spec: PromptSpec): string {
   }
 
   if (enabled.has("structured")) {
-    blocks.push(section(tx(locale, "Output format", "Format de sortie"), formatInstructions(spec)));
+    add("structured", ["structured"],section(tx(locale, "Output format", "Format de sortie"), formatInstructions(spec)));
   }
 
   const used = spec.techniques
     .map((id) => TECHNIQUE_MAP[id]?.code)
     .filter(Boolean)
     .join(" · ");
-  blocks.push(
+  add("used", [],
     section(
       tx(locale, "Enabled techniques", "Techniques activées"),
       used || tx(locale, "No advanced techniques enabled.", "Aucune technique avancée n'est activée."),
     ),
   );
 
-  return blocks.join("\n\n");
+  return blocks;
 }
 
 function formatInstructions(spec: PromptSpec): string {
