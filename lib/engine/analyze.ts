@@ -4,32 +4,31 @@ import type { Locale, PromptSpec, TaskKind, TechniqueId } from "./types";
 
 export { detectTaskKind };
 
+/** The parts each kind of task calls for, on top of the three every prompt gets. */
+export const PARTS_BY_KIND: Record<TaskKind, TechniqueId[]> = {
+  reasoning: ["cot"],
+  analysis: ["cot", "chaining"],
+  extraction: ["fewShot"],
+  classification: ["fewShot"],
+  writing: ["fewShot", "meta"],
+  factual: ["rag"],
+  general: [],
+};
+
 /**
  * Several paths and repeated attempts are never advised on their own: they made answers about
  * twice as long, and no better. They stay available by hand.
  */
 export function recommendTechniques(spec: PromptSpec): TechniqueId[] {
   const kind = detectTaskKind(spec.task);
-  const recommended = new Set<TechniqueId>(["role", "constraints", "structured"]);
+  const recommended = new Set<TechniqueId>([
+    "role",
+    "constraints",
+    "structured",
+    ...PARTS_BY_KIND[kind],
+  ]);
 
-  if (kind === "reasoning") {
-    recommended.add("cot");
-  }
-  if (kind === "analysis") {
-    recommended.add("cot");
-    recommended.add("chaining");
-  }
-  if (kind === "extraction" || kind === "classification") {
-    recommended.add("fewShot");
-  }
-  if (kind === "writing") {
-    recommended.add("fewShot");
-    recommended.add("meta");
-  }
-  if (kind === "factual" || spec.documents.some((doc) => doc.body.trim())) {
-    recommended.add("rag");
-    recommended.add("constraints");
-  }
+  if (spec.documents.some((doc) => doc.body.trim())) recommended.add("rag");
   if (spec.task.trim().length > 280) {
     recommended.add("chaining");
   }

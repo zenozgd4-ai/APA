@@ -37,6 +37,13 @@ const SOURCE =
 const GIVEN_SOURCE = `\\b${GIVEN}\\s*(?:[\\w'-]+\\s+){0,2}${SOURCE}\\b`;
 const TEXT_KIND =
   "(?:e-?mails?|mails?|courriels?|lettres?|letters?|posts?|articles?|annonces?|discours|speech|poemes?|poems?|chansons?|songs?|histoires?|stor(?:y|ies)|contes?|slogans?|titres?|descriptions?|biograph(?:ie|y)|scenarios?|communiques?|newsletters?|essais?|essays?|dissertations?|tweets?|messages?|invitations?|legendes?|captions?|syntheses?|summar(?:y|ies)|resumes?|cv|journal|dialogues?)";
+/** A figure that measures something: "18,50 €", "60 %", "240 lampes". Not a year or a model name. */
+const QUANTITY =
+  "(?:[€$£]\\s?\\d|\\d+[.,]\\d{1,2}\\b|\\d+,\\s\\d+,\\s\\d+|\\d\\s*(?:%|[€$£]|(?:euros?|dollars?|litres?|liters?|k?m|cm|km\\/h|k?g|h|min|mois|(?!mars\\b)[a-z]{3,}s)\\b))";
+const AMOUNT =
+  "(?:benefices?|profits?|totaux|total|couts?|costs?|prix|prices?|montants?|amounts?|marges?|margins?|moyennes?|average|mean|sommes?|sum|soldes?|balance|restes?|remainder|durees?|duration|distances?|vitesses?|speeds?|surfaces?|superficies?|area|perimet(?:re|er)|volumes?|pourcentages?|percentages?|taux|rate|remises?|discounts?|economies?|savings|gains?|pertes?|loss|salaires?|salary|revenus?|income|revenue|recettes?|chiffre d'affaires|turnover|mensualites?|rendement|yield|differences?|quantites?|quantity)";
+/** Two measured figures at least: with one or none there is nothing to work out. */
+const WITH_FIGURES = `^(?=[\\s\\S]*?${QUANTITY}[\\s\\S]*?${QUANTITY})[\\s\\S]*`;
 
 const COMMANDS: [TaskKind, RegExp][] = [
   [
@@ -92,6 +99,9 @@ const SIGNALS: Signal[] = [
 
   // Reasoning: the answer has to be worked out.
   ["reasoning", 5, /\d.*\b(?:combien|how (?:many|much|long)|quelle heure|what time)\b|\b(?:combien|how (?:many|much|long)|quelle heure|what time)\b.*\d.*\d/],
+  // "What is the total profit?" is a sum when the figures come with it.
+  ["reasoning", 4, new RegExp(`${WITH_FIGURES}\\b(?:quel(?:le)?s?|what)\\b[^?.!\\n]{0,40}\\b${AMOUNT}\\b`)],
+  ["reasoning", 3, new RegExp(`${WITH_FIGURES}\\b(?:donne|trouve|determine|give|find)[rz]?\\b[^?.!\\n]{0,40}\\b${AMOUNT}\\b`)],
   ["reasoning", 5, /\d*\s*[a-z]\s*(?:²|\^2)?\s*[-+−*/]\s*\d+[^=]*=/],
   ["reasoning", 4, /\bprobabilit|\b(?:racine carree|square root|equations?|integrales?|derivees?)\b/],
   ["reasoning", 3, /\b(?:enigmes?|puzzles?|riddles?|interets? composes?|compound interest)\b/],

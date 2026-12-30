@@ -1,4 +1,4 @@
-import { detectTaskKind, recommendTechniques } from "./analyze";
+import { detectTaskKind, PARTS_BY_KIND, recommendTechniques } from "./analyze";
 import { defaultJsonSchema } from "./spec";
 import { defaultConstraints } from "./techniques";
 import type { Locale, PromptSpec, TaskKind } from "./types";
@@ -38,8 +38,35 @@ export function suggestedRole(kind: TaskKind, locale: Locale): string {
   return ROLE_BY_KIND[kind][locale];
 }
 
-export function optimizeSpec(spec: PromptSpec): PromptSpec {
-  const kind = detectTaskKind(spec.task);
+/** The kind of task this prompt was last optimized for, when its role is still ours. */
+function optimizedFor(spec: PromptSpec): TaskKind | undefined {
+  const role = spec.role.trim();
+  return (Object.keys(ROLE_BY_KIND) as TaskKind[]).find((kind) =>
+    Object.values(ROLE_BY_KIND[kind]).includes(role),
+  );
+}
+
+const answersInJson = (kind: TaskKind) => kind === "extraction" || kind === "classification";
+
+/**
+ * Takes back what an earlier optimization added for another kind of task. Otherwise an email
+ * written after a sum keeps the mathematics tutor and the reasoning steps.
+ */
+function withoutLeftovers(spec: PromptSpec, kind: TaskKind): PromptSpec {
+  const before = optimizedFor(spec);
+  if (!before || before === kind) return spec;
+  return {
+    ...spec,
+    role: "",
+    techniques: spec.techniques.filter((id) => !PARTS_BY_KIND[before].includes(id)),
+    outputFormat:
+      answersInJson(before) && spec.outputFormat === "json" ? "free" : spec.outputFormat,
+  };
+}
+
+export function optimizeSpec(current: PromptSpec): PromptSpec {
+  const kind = detectTaskKind(current.task);
+  const spec = withoutLeftovers(current, kind);
   const techniques = Array.from(
     new Set([...spec.techniques, ...recommendTechniques(spec)]),
   );
@@ -49,7 +76,7 @@ export function optimizeSpec(spec: PromptSpec): PromptSpec {
       : defaultConstraints(spec.locale);
 
   let outputFormat = spec.outputFormat;
-  if (kind === "extraction" || kind === "classification") outputFormat = "json";
+  if (answersInJson(kind)) outputFormat = "json";
   else if (kind === "analysis" && outputFormat === "free") outputFormat = "markdown";
   else if (outputFormat === "free") outputFormat = "markdown";
 

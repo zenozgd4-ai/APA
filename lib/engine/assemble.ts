@@ -106,7 +106,13 @@ export function assembleSections(spec: PromptSpec): PromptSection[] {
               (example, index) =>
                 `${tx(locale, "Example", "Exemple")} ${index + 1}\n${tx(locale, "Input", "Entrée")}: ${example.input.trim()}\n${tx(locale, "Output", "Sortie")}: ${example.output.trim()}`,
             )
-            .join("\n\n");
+            .join("\n\n") +
+          "\n\n" +
+          tx(
+            locale,
+            "These examples only show the form. Never reuse their names, numbers, dates or amounts. If the task does not give a piece of information, mark it as missing in its place, in the requested format.",
+            "Ces exemples montrent seulement la forme. Ne reprenez jamais leurs noms, numéros, dates ou montants. Si la tâche ne donne pas une information, marquez-la comme manquante à sa place, dans le format demandé.",
+          );
     add("fewShot", ["fewShot"],section(tx(locale, "Pattern examples", "Exemples de forme"), body));
   }
 
@@ -119,6 +125,7 @@ export function assembleSections(spec: PromptSpec): PromptSection[] {
         "Raisonnez étape par étape. Numérotez les étapes et gardez-les courtes : une idée ou un calcul chacune, sans répétition. Donnez ensuite le résultat final.",
       ),
     );
+    if (hasFigures(spec)) reasoning.push(exactFigures(locale));
   }
   if (enabled.has("tot")) {
     reasoning.push(
@@ -213,14 +220,26 @@ function answerPlace(spec: PromptSpec): string {
     "Start with the final answer, with no introduction. Keep it short: add only what helps to understand or check it.",
     "Commencez par la réponse finale, sans introduction. Restez court : ajoutez seulement ce qui aide à la comprendre ou à la vérifier.",
   );
-  // A task with figures may hide a sum, even when it reads like a plain question.
-  const figures = spec.task.match(/\d+/g)?.length ?? 0;
-  if (figures < 2) return first;
+  if (!hasFigures(spec)) return first;
   return `${first} ${tx(
     locale,
-    "If it takes a calculation, do that first in a few lines.",
-    "Si elle demande un calcul, faites-le d'abord en quelques lignes.",
+    "If it takes a calculation, do that first, one operation per line, and round only the final result.",
+    "Si elle demande un calcul, faites-le d'abord, une opération par ligne, et n'arrondissez que le résultat final.",
   )}`;
+}
+
+/** A task with figures may hide a sum, even when it reads like a plain question. */
+function hasFigures(spec: PromptSpec): boolean {
+  return (spec.task.match(/\d+/g)?.length ?? 0) >= 2;
+}
+
+/** Rounding a unit price before multiplying it is enough to miss the right total. */
+function exactFigures(locale: Locale): string {
+  return tx(
+    locale,
+    "For a calculation, write each operation with its exact values. Never round before the final result, even if a rule asks for a set number of decimals.",
+    "Pour un calcul, écrivez chaque opération avec ses valeurs exactes. N'arrondissez jamais avant le résultat final, même si une règle demande un nombre de décimales.",
+  );
 }
 
 function formatInstructions(spec: PromptSpec): string {
