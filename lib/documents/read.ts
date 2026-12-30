@@ -138,7 +138,7 @@ async function readPdf(bytes: Uint8Array, options: ReadOptions): Promise<Found> 
       pages.push(tidy(text));
       length += text.length;
     }
-    if (scans.length === pages.length && !recognise) throw new DocumentError("scan");
+    if (!recognise && pages.every((page) => !page)) throw new DocumentError("scan");
 
     const readable = recognise ? scans.slice(0, MAX_SCANS) : [];
     for (const number of readable) {

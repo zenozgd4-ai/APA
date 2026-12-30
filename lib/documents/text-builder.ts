@@ -9,18 +9,22 @@ export class TextBuilder {
   private row: string[] = [];
   private current = "";
   private cells = 0;
-  /** The current line holds more than a bullet. */
+  /** The current line holds words. */
   private started = false;
   /** Kept apart, because looking at the end of a long text again and again is slow. */
   private endsWithSpace = true;
   /** An empty line is due before the next words. */
   private gap = false;
+  /** A bullet is due before the next words. An item without words leaves no trace. */
+  private bullet = false;
 
   add(text: string) {
     if (!text) return;
     if (!this.started && /\S/.test(text)) {
       this.started = true;
       this.addGap();
+      if (this.bullet) this.current += "- ";
+      this.bullet = false;
     }
     this.current += text;
     this.endsWithSpace = /\s/.test(text[text.length - 1]);
@@ -35,15 +39,19 @@ export class TextBuilder {
   addBullet() {
     this.startLine();
     this.gap = false;
-    this.current += "- ";
-    this.endsWithSpace = true;
+    this.bullet = true;
+  }
+
+  endItem() {
+    this.startLine();
+    this.bullet = false;
   }
 
   /** Moves to a new line, unless nothing is written on this one. */
   startLine(gap = false) {
     if (this.started || this.row.length > 0) this.endLine();
     // The words that follow a bullet stay next to it.
-    else if (this.current) return;
+    else if (this.bullet) return;
     this.gap ||= gap;
   }
 
@@ -106,5 +114,6 @@ export class TextBuilder {
   private restart() {
     this.started = false;
     this.endsWithSpace = true;
+    this.bullet = false;
   }
 }

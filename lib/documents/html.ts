@@ -80,6 +80,7 @@ export function htmlText(html: string): { title: string; text: string } {
     if (name === "td" || name === "th" || name === "tr" || name === "table") closeCell();
     if (name === "table") tables.pop();
     if (name === "tr") write((builder) => builder.endRow());
+    else if (name === "li") write((builder) => builder.endItem());
     else breakLine(name);
     if (name === "pre") preformatted = Math.max(0, preformatted - 1);
     if (ARTICLE.has(name)) inArticle = Math.max(0, inArticle - 1);

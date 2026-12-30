@@ -101,7 +101,7 @@ function flow(xml: string, layout: Layout): string {
       if (skipping) return;
       if (layout.words.includes(tag)) reading += 1;
       if (tag === layout.cell) out.openCell();
-      if (layout.items.includes(tag) && !out.inTable) out.add("- ");
+      if (layout.items.includes(tag) && !out.inTable) out.addBullet();
       if (layout.tabs.includes(tag)) out.add("\t");
       if (layout.breaks.includes(tag)) out.endLine();
       if (tag === "text:s") {
