@@ -1,3 +1,4 @@
+import { detectTaskKind } from "./detect";
 import { TECHNIQUE_MAP } from "./techniques";
 import { tx } from "./text";
 import type { PartId } from "./accents";
@@ -48,8 +49,8 @@ export function assembleSections(spec: PromptSpec): PromptSection[] {
         tx(locale, "Meta-prompt", "Méta-prompt"),
         tx(
           locale,
-          "First restate the task to yourself in its clearest form, without writing it. Answer that version. If an assumption matters, state it in one line at the end.",
-          "Reformulez d'abord la tâche pour vous-même, le plus clairement possible, sans l'écrire. Répondez à cette version. Si une hypothèse compte, indiquez-la en une ligne à la fin.",
+          "First work out, silently, what the task really asks for: the goal, the reader and the expected result. Write nothing about this step.",
+          "Cernez d'abord, en silence, ce que la tâche demande vraiment : le but, le lecteur et le résultat attendu. N'écrivez rien de cette étape.",
         ),
       ),
     );
@@ -197,6 +198,14 @@ function answerPlace(spec: PromptSpec): string {
       locale,
       'Keep the working short, then end with a line starting with "Answer:" that gives the final answer. Add nothing after it.',
       "Gardez le raisonnement court, puis terminez par une ligne « Réponse : » qui donne la réponse finale. N'ajoutez rien après.",
+    );
+  }
+  // A text is there to be copied: anything around it has to be deleted by hand.
+  if (detectTaskKind(spec.task) === "writing") {
+    return tx(
+      locale,
+      "Start directly with the requested text, ready to copy. Write nothing else, before or after.",
+      "Commencez directement par le texte demandé, prêt à copier. N'écrivez rien d'autre, ni avant ni après.",
     );
   }
   const first = tx(
