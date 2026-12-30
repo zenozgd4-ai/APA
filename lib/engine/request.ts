@@ -92,6 +92,34 @@ export function askedLimits(task: string, kind: TaskKind): string[] {
     .map((limit) => limit[0].toLocaleUpperCase() + limit.slice(1));
 }
 
+/** Said in the language itself: told in French to write in English, small models kept to French. */
+const LANGUAGES: [name: RegExp, order: string][] = [
+  [/anglais|english/, "Write the whole text in English."],
+  [/fran[cç]ais|french/, "Écrivez tout le texte en français."],
+  [/espagnol|spanish/, "Escribe todo el texto en español."],
+  [/allemand|german/, "Schreiben Sie den ganzen Text auf Deutsch."],
+  [/italien|italian/, "Scrivi tutto il testo in italiano."],
+  [/portugais|portuguese/, "Escreva todo o texto em português."],
+  [/n[ée]erlandais|dutch/, "Schrijf de hele tekst in het Nederlands."],
+  [/arabe|arabic/, "اكتب النص كله باللغة العربية."],
+];
+
+const LANGUAGE = `(${LANGUAGES.map(([name]) => name.source).join("|")})(?!\\p{L})`;
+const INTO = "(?:en|vers l[e']|in|into|to)";
+const WANTED_LANGUAGE = new RegExp(
+  `(?:^|[\\s(])${INTO}\\s*(?<=[\\s'])${LANGUAGE}(?:\\s*(?:,|et|and|ou|or)\\s*(?:${INTO}\\s+)?${LANGUAGE})?`,
+  "u",
+);
+
+/** The order to write in the language a text is wanted in, or null when the task names none. */
+export function askedLanguage(task: string): string | null {
+  const text = requestPart(task).replaceAll("’", "'").replace(QUOTED, " ").toLowerCase();
+  const [, wanted, other] = text.match(WANTED_LANGUAGE) ?? [];
+  // "Into English and Spanish" names two: neither order would be right.
+  if (!wanted || other) return null;
+  return LANGUAGES.find(([name]) => name.test(wanted))?.[1] ?? null;
+}
+
 export type AskedForm = "json" | "table" | "own";
 
 /** "Un tableau" alone may be a painting, so the words before it have to ask for one. */

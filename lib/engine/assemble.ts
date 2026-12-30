@@ -1,5 +1,5 @@
 import { detectTaskKind, namesSource } from "./detect";
-import { askedForm, askedLimits } from "./request";
+import { askedForm, askedLanguage, askedLimits } from "./request";
 import { onlyLinks } from "./sources";
 import { tx } from "./text";
 import type { PartId } from "./accents";
@@ -393,15 +393,17 @@ function hasFigures(spec: PromptSpec): boolean {
 function exactFigures(locale: Locale): string {
   return tx(
     locale,
-    "For a calculation, write one operation per line, in decimal numbers, with at least four decimals where needed. Round only the final result, even if a rule asks for a set number of decimals.",
-    "Pour un calcul, écrivez une opération par ligne, en nombres décimaux, avec au moins quatre décimales s'il le faut. N'arrondissez que le résultat final, même si une règle demande un nombre de décimales.",
+    "For a calculation, write one operation per line, in decimal numbers, with at least four decimals where needed. Round only the final result, even if a rule asks for a set number of decimals. Use plain text such as 12 × 3 = 36, not LaTeX.",
+    "Pour un calcul, écrivez une opération par ligne, en nombres décimaux, avec au moins quatre décimales s'il le faut. N'arrondissez que le résultat final, même si une règle demande un nombre de décimales. Écrivez en texte simple, comme 12 × 3 = 36, sans LaTeX.",
   );
 }
 
 function formatInstructions(spec: PromptSpec): string {
   const shape = shapeInstructions(spec);
   // Valid JSON has no room for a sentence before or after it.
-  return spec.outputFormat === "json" ? shape : `${answerPlace(spec)}\n${shape}`;
+  if (spec.outputFormat === "json") return shape;
+  const language = detectTaskKind(spec.task) === "writing" ? askedLanguage(spec.task) : null;
+  return [answerPlace(spec), shape, language].filter(Boolean).join("\n");
 }
 
 function shapeInstructions(spec: PromptSpec): string {
