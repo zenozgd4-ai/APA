@@ -1,5 +1,5 @@
 import { detectTaskKind, namesSource } from "./detect";
-import { askedForm, askedLanguage, askedLimits } from "./request";
+import { askedForm, askedLanguage, askedLimits, hasFigures } from "./request";
 import { onlyLinks } from "./sources";
 import { tx } from "./text";
 import type { PartId } from "./accents";
@@ -135,7 +135,8 @@ export function assembleSections(spec: PromptSpec, lastStep = false): PromptSect
           ),
     );
     if (kind === "reasoning") reasoning.push(startingPoint(spec));
-    if (hasFigures(spec)) reasoning.push(exactFigures(locale));
+    // In an advice, a sum is a detail: four decimals and a line each would take it over.
+    if (kind !== "analysis" && hasFigures(spec.task)) reasoning.push(exactFigures(locale));
   }
   if (enabled.has("tot")) {
     reasoning.push(
@@ -259,7 +260,7 @@ function sourceInstructions(spec: PromptSpec, count: number): string {
 
 /** Most wrong results come from the start: a figure misread, or a condition left out. */
 function startingPoint(spec: PromptSpec): string {
-  return hasFigures(spec)
+  return hasFigures(spec.task)
     ? tx(
         spec.locale,
         "Start by saying what each figure stands for: before or after a discount, per unit or in total, per day or per hour.",
@@ -272,12 +273,15 @@ function startingPoint(spec: PromptSpec): string {
       );
 }
 
-/** Numbered steps, as for a sum, filled an analysis and left its conclusion out. */
+/**
+ * Numbered steps, as for a sum, filled an analysis and left its conclusion out. A list of parts
+ * to write came back as headings, one per part, around an advice nobody could follow.
+ */
 function weighing(locale: Locale): string {
   return tx(
     locale,
-    "Work in this order, and keep each part short: the two or three points that matter most in this case; what each option or cause is worth on these points, with orders of magnitude; the main risk or uncertainty. State the assumptions you make about what is not said.",
-    "Procédez dans cet ordre, en restant bref : les deux ou trois points qui comptent le plus dans ce cas ; ce que vaut chaque option ou chaque cause sur ces points, avec des ordres de grandeur ; le risque ou l'incertitude principale. Dites les hypothèses que vous faites sur ce qui n'est pas précisé.",
+    "Say first what decides the matter in this case: two or three points, no more. Then compare the options or the causes on these points, with orders of magnitude, and point out what is uncertain enough to change the answer. Explain it in everyday words, to someone who is not from the trade, unless the request is technical.",
+    "Dites d'abord ce qui est décisif dans ce cas : deux ou trois points, pas plus. Comparez ensuite les options ou les causes sur ces points, avec des ordres de grandeur, et signalez ce qui est assez incertain pour changer la réponse. Expliquez-le avec des mots de tous les jours, à quelqu'un qui n'est pas du métier, sauf si la demande est technique.",
   );
 }
 
@@ -333,8 +337,8 @@ function answerPlace(spec: PromptSpec): string {
   if (detectTaskKind(spec.task) === "analysis" && spec.techniques.includes("cot")) {
     return tx(
       locale,
-      'End with a line starting with "Conclusion:" that says what to remember or what to do. Add nothing after it.',
-      "Terminez par une ligne « Conclusion : » qui dit ce qu'il faut retenir ou faire. N'ajoutez rien après.",
+      'End with a single short part starting with "Conclusion:": it answers each question asked and says what to do, in order. Add nothing after it.',
+      "Terminez par une seule partie courte, qui commence par « Conclusion : » : elle répond à chaque question posée et dit quoi faire, dans l'ordre. N'ajoutez rien après.",
     );
   }
   if (REASONING.some((id) => spec.techniques.includes(id))) {
@@ -364,7 +368,7 @@ function answerPlace(spec: PromptSpec): string {
           "Start with the final answer, with no introduction. Keep it short: add only what helps to understand or check it.",
           "Commencez par la réponse finale, sans introduction. Restez court : ajoutez seulement ce qui aide à la comprendre ou à la vérifier.",
         );
-  if (!hasFigures(spec)) return first;
+  if (detectTaskKind(spec.task) === "general" || !hasFigures(spec.task)) return first;
   return `${first} ${tx(
     locale,
     "If it takes a calculation, do that first, one operation per line, and round only the final result.",
@@ -387,11 +391,6 @@ function needsWorking(spec: PromptSpec): boolean {
     detectTaskKind(spec.task) === "reasoning" &&
     REASONING.some((id) => spec.techniques.includes(id))
   );
-}
-
-/** A task with figures may hide a sum, even when it reads like a plain question. */
-function hasFigures(spec: PromptSpec): boolean {
-  return (spec.task.match(/\d+/g)?.length ?? 0) >= 2;
 }
 
 /**

@@ -1,5 +1,5 @@
 import { asksForCode, asksToTranslate, detectTaskKind, reworksText } from "./detect";
-import { askedForm } from "./request";
+import { askedForm, hasFigures } from "./request";
 import { RETIRED_RULES, defaultConstraints } from "./techniques";
 import type { Locale, PromptSpec, TaskKind } from "./types";
 
@@ -26,6 +26,10 @@ const RULE = {
     en: "Be concrete: steps, orders of magnitude, and examples that fit the situation described. Leave out advice that would suit anyone.",
     fr: "Soyez concret : étapes, ordres de grandeur et exemples adaptés à la situation décrite. Écartez les conseils valables pour tout le monde.",
   },
+  goalMet: {
+    en: "Reach the goal asked for with the figures given: budget, time, distance, number of people. Before you answer, check that quantities are realistic and that totals add up.",
+    fr: "Atteignez le but demandé avec les chiffres donnés : budget, durée, distance, nombre de personnes. Avant de répondre, vérifiez que les quantités sont réalistes et que les totaux sont justes.",
+  },
   usualCase: {
     en: "If the request leaves something open, take the most common case and say which in one line, instead of asking questions.",
     fr: "Si la demande laisse un point ouvert, prenez le cas le plus courant et dites-le en une ligne, au lieu de poser des questions.",
@@ -35,16 +39,16 @@ const RULE = {
     fr: "Choisissez ce qui convient le mieux à la situation décrite, pas la première idée venue.",
   },
   takeSide: {
-    en: "Take a clear position at the end instead of a neutral list. Say what it rests on, and what would change it.",
-    fr: "Prenez une position claire à la fin, au lieu d'une liste neutre. Dites sur quoi elle repose et ce qui la ferait changer.",
+    en: "Take a clear position instead of a neutral list. Say what it rests on, and what would change it.",
+    fr: "Prenez une position claire au lieu d'une liste neutre. Dites sur quoi elle repose et ce qui la ferait changer.",
   },
   leaveBlank: {
     en: "Use only the information given and invent none. If a detail the text cannot do without is missing or uncertain, leave it to be filled in, in square brackets.",
     fr: "Utilisez seulement les informations données, sans en inventer. S'il manque un détail indispensable ou s'il est incertain, laissez-le à compléter entre crochets.",
   },
   plainWords: {
-    en: "Write for the person who will read it: concrete words, short sentences, no filler.",
-    fr: "Écrivez pour la personne qui lira : mots concrets, phrases courtes, aucun remplissage.",
+    en: "Choose the tone that suits the reader and serves the purpose of the text. Write as a real person would: concrete words, natural sentences, no filler.",
+    fr: "Choisissez le ton qui convient au lecteur et qui sert le but du texte. Écrivez comme une vraie personne : mots concrets, phrases naturelles, aucun remplissage.",
   },
   faithful: {
     en: "Stay true to the text given: add nothing, distort nothing, invent nothing. If you are not sure of a passage, keep its original idea.",
@@ -110,6 +114,9 @@ function rulesOf(spec: PromptSpec, kind: TaskKind): Wording[] {
     if (asksForCode(spec.task)) return [RULE.realCode, RULE.completeCode];
     // "In one sentence" leaves no room for steps, examples, or a remark.
     if (askedForm(spec.task) === "own") return [RULE.noFalseFact, RULE.wellChosen];
+    if (hasFigures(spec.task)) {
+      return [RULE.noFalseFact, RULE.goalMet, RULE.concrete, RULE.usualCase];
+    }
   }
   return RULES_BY_KIND[kind];
 }

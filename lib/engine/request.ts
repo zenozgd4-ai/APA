@@ -120,6 +120,11 @@ export function askedLanguage(task: string): string | null {
   return LANGUAGES.find(([name]) => name.test(wanted))?.[1] ?? null;
 }
 
+/** A task with figures may hide a sum, even when it reads like a plain question. */
+export function hasFigures(task: string): boolean {
+  return (task.match(/\d+/g)?.length ?? 0) >= 2;
+}
+
 export type AskedForm = "json" | "table" | "own";
 
 /** "Un tableau" alone may be a painting, so the words before it have to ask for one. */
