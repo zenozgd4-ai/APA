@@ -22,9 +22,9 @@ The renderer in `lib/machine`, the logo, and the styles were written for this pr
 - **Library**: save versions in the browser, with JSON export and import.
 - **Guide**: explain each technique and when to use it.
 
-Without a key, runs return a local sample. If `ANTHROPIC_API_KEY` is set, live runs call Claude. Every result is marked as a sample or as a real answer, and a call that fails shows an error instead of a sample.
+Without a key, runs return a local sample. To get real answers, add one key as an environment variable, under any name: the app recognises the service from the key itself, or from a variable name such as `MISTRAL_API_KEY`. It knows OpenAI, Anthropic, Gemini, NVIDIA, OpenRouter, Mistral, Groq, DeepSeek, xAI, Perplexity, Cerebras, Together, and Hugging Face (`lib/providers.ts`). With several keys, the first service in that file is used. For any other service with an OpenAI-compatible API, set `AI_API_KEY` and `AI_BASE_URL`. `AI_MODEL` is optional and picks the model, except for Claude. Without it, the app tries a few models, then asks the service for its list and takes a light one. Redeploy after changing a variable. Every result is marked as a sample or as a real answer, and a call that fails shows an error instead of a sample.
 
-When a source or the task holds a link, Claude opens the page during a live run: three pages at most, cut to about 10,000 tokens each. Addresses ending in `.pdf` are left out, because their length cannot be capped. The result lists the pages that were read and the ones that were not. Set a monthly spending limit in the Anthropic Console: the limits in this app count requests per visitor and per server instance, not money.
+When a source or the task holds a link and Claude is the one answering, it opens the page during a live run: three pages at most, cut to about 10,000 tokens each. Addresses ending in `.pdf` are left out, because their length cannot be capped. The result lists the pages that were read and the ones that were not. Set a monthly spending limit with your AI service: the limits in this app count requests per visitor and per server instance, not money.
 
 ## Run locally
 

@@ -68,7 +68,7 @@ export const copy = {
     sourceTitle: "Source title",
     sourceBody: "Source text, or the address of the exact page",
     sourceNote:
-      "Paste the useful passage: it works everywhere. With only a link, Claude opens the page when you press Run. It reads three pages at most, and no PDF files.",
+      "Paste the useful passage: it works everywhere. When you press Run, a link on its own is opened only if Claude answers: three pages at most, and no PDF files.",
     constraints: "Constraints",
     addConstraint: "Add constraint",
     output: "Output format",
@@ -210,7 +210,7 @@ export const copy = {
     sourceTitle: "Titre de la source",
     sourceBody: "Texte de la source, ou adresse de la page précise",
     sourceNote:
-      "Collez le passage utile : il marche partout. Avec un simple lien, Claude ouvre la page quand vous appuyez sur « Exécuter ». Il lit trois pages au plus, et aucun PDF.",
+      "Collez le passage utile : il marche partout. Avec « Exécuter », un simple lien n'est ouvert que si Claude répond : trois pages au plus, et aucun PDF.",
     constraints: "Contraintes",
     addConstraint: "Ajouter une contrainte",
     output: "Format de sortie",

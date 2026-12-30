@@ -2,6 +2,7 @@ import { mockRun } from "./engine/mock";
 import { MAX_PAGES, pageKey, pagesToRead } from "./engine/sources";
 import { tx } from "./engine/text";
 import type { Locale, PromptSpec, RunResult } from "./engine/types";
+import { activeKey, CLAUDE, pickModels, type ActiveKey } from "./providers";
 
 const MAX_PROMPT = 16_000;
 /** What is kept of each page, in tokens. With three pages, a run stays around one cent. */
@@ -10,76 +11,128 @@ const PAGE_TOKENS = 10_000;
 const MIN_PAGE_TEXT = 200;
 /** A long answer can be handed over in several parts. */
 const MAX_PARTS = 3;
+/** How long a model may take before the next one is tried. All tries fit in the server's 300 seconds. */
+const MODEL_WAIT = 60_000;
+const MAX_TRIES = 4;
 
 /** The AI service was called and gave no usable answer. */
 export class ProviderError extends Error {}
 
-function liveProvider(): { name: string; key: string } | null {
-  if (process.env.OPENAI_API_KEY) {
-    return { name: "openai", key: process.env.OPENAI_API_KEY };
-  }
-  if (process.env.ANTHROPIC_API_KEY) {
-    return { name: "anthropic", key: process.env.ANTHROPIC_API_KEY };
-  }
-  if (process.env.GEMINI_API_KEY) {
-    return { name: "gemini", key: process.env.GEMINI_API_KEY };
-  }
-  return null;
+export function modelStatus(): { live: boolean; provider: string | null } {
+  const active = activeKey();
+  return { live: Boolean(active), provider: active?.provider.label ?? null };
 }
 
-export function modelStatus(): { live: boolean; provider: string | null } {
-  const provider = liveProvider();
-  return { live: Boolean(provider), provider: provider?.name ?? null };
+/** Only Claude opens web pages by itself. */
+export function opensPages(): boolean {
+  return activeKey()?.provider.label === CLAUDE;
 }
 
 export async function runPrompt(spec: PromptSpec, assembled: string): Promise<RunResult> {
   const prompt = assembled.slice(0, MAX_PROMPT);
-  const provider = liveProvider();
-  if (!provider) {
+  const active = activeKey();
+  if (!active) {
     return { mode: "sample", provider: null, text: mockRun(spec, prompt) };
   }
 
+  const { label } = active.provider;
   const { open, left } = pagesToRead(spec, prompt);
   try {
-    let text: string;
-    let read: string[] = [];
-    if (provider.name === "anthropic") {
-      ({ text, read } = await callAnthropic(provider.key, prompt, open, spec.locale));
-    } else {
-      text = await (provider.name === "openai" ? callOpenAI : callGemini)(provider.key, prompt);
-    }
+    const { text, read } =
+      label === CLAUDE
+        ? await callAnthropic(active.key, prompt, open, spec.locale)
+        : { text: await callCompatible(active, prompt), read: [] };
     const opened = new Set(read.map(pageKey));
     const unread = [...open, ...left].filter((page) => !opened.has(pageKey(page)));
     const pages = read.length + unread.length > 0 ? { read, unread } : undefined;
-    return { mode: "live", provider: provider.name, text, pages };
+    return { mode: "live", provider: label, text, pages };
   } catch (cause) {
     // Status only: a provider's own message can repeat part of the key.
     console.error("Live run failed:", cause instanceof Error ? cause.message : "unknown");
-    throw new ProviderError(provider.name);
+    throw new ProviderError(label);
   }
 }
 
-async function callOpenAI(key: string, prompt: string): Promise<string> {
-  const response = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "gpt-4o-mini",
-      temperature: 0.3,
-      max_tokens: 1200,
-      messages: [{ role: "user", content: prompt }],
-    }),
-  });
-  if (!response.ok) throw new Error(`openai failed: ${response.status}`);
-  const data = (await response.json()) as {
-    choices?: { message?: { content?: string } }[];
-  };
-  const text = data.choices?.[0]?.message?.content?.trim();
-  if (!text) throw new Error("empty openai");
-  return text;
+/** The model that last answered, for each service. It is tried first the next time. */
+const answered = new Map<string, string>();
+
+/** Tries the models of a service one after the other, until one gives an answer. */
+async function callCompatible({ provider, key }: ActiveKey, prompt: string): Promise<string> {
+  const { label, url } = provider;
+  const headers = { Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
+  const queue = [process.env.AI_MODEL?.trim(), answered.get(label), ...provider.models].filter(
+    (model): model is string => Boolean(model),
+  );
+  const tried = new Set<string>();
+  let listed = false;
+
+  while (tried.size < MAX_TRIES) {
+    if (queue.length === 0) {
+      if (listed) break;
+      listed = true;
+      queue.push(...(await listModels(`${url}/models`, headers)));
+      continue;
+    }
+    const model = queue.shift()!;
+    if (tried.has(model)) continue;
+    tried.add(model);
+
+    const outcome = await askModel(`${url}/chat/completions`, headers, model, prompt, label);
+    if (outcome.text) {
+      answered.set(label, model);
+      return outcome.text;
+    }
+    console.error(`${label} ${model}:`, outcome.problem);
+    // The key itself is refused: no other model will do better.
+    if (outcome.problem === 401) break;
+  }
+  throw new Error(`${label}: no answer`);
+}
+
+async function listModels(url: string, headers: Record<string, string>): Promise<string[]> {
+  try {
+    const response = await fetch(url, { headers, signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) return [];
+    const data = (await response.json()) as { data?: { id: string }[] } | { id: string }[];
+    return pickModels(Array.isArray(data) ? data : (data.data ?? []));
+  } catch {
+    return [];
+  }
+}
+
+async function askModel(
+  url: string,
+  headers: Record<string, string>,
+  model: string,
+  prompt: string,
+  label: string,
+): Promise<{ text: string; problem: number | string }> {
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers,
+      signal: AbortSignal.timeout(MODEL_WAIT),
+      body: JSON.stringify({
+        model,
+        messages: [{ role: "user", content: prompt }],
+        // Many models think before they answer, and that counts towards the limit.
+        [label === "OpenAI" ? "max_completion_tokens" : "max_tokens"]: 4000,
+        // Without this, these models spend most of the limit, and of the wait, on thinking.
+        ...(label === "NVIDIA" &&
+          /nemotron|qwen/.test(model) && { chat_template_kwargs: { enable_thinking: false } }),
+      }),
+    });
+    if (!response.ok) return { text: "", problem: response.status };
+    const data = (await response.json()) as {
+      choices?: { message?: { content?: string | null } }[];
+    };
+    const text = (data.choices?.[0]?.message?.content ?? "")
+      .replace(/^\s*<think>[\s\S]*?<\/think>/, "")
+      .trim();
+    return { text, problem: "empty" };
+  } catch (cause) {
+    return { text: "", problem: cause instanceof Error ? cause.name : "unknown" };
+  }
 }
 
 type AnthropicBlock = {
@@ -193,28 +246,4 @@ function pageRead(block: AnthropicBlock): string[] {
   const source = content?.source;
   const empty = source?.type === "text" && (source.data ?? "").trim().length < MIN_PAGE_TEXT;
   return empty ? [] : [url];
-}
-
-async function callGemini(key: string, prompt: string): Promise<string> {
-  const response = await fetch(
-    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": key,
-      },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.3, maxOutputTokens: 1200 },
-      }),
-    },
-  );
-  if (!response.ok) throw new Error(`gemini failed: ${response.status}`);
-  const data = (await response.json()) as {
-    candidates?: { content?: { parts?: { text?: string }[] } }[];
-  };
-  const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-  if (!text) throw new Error("empty gemini");
-  return text;
 }

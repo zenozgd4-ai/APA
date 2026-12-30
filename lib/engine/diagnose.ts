@@ -455,8 +455,8 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
       () => ({
         title: say("Paste the useful passage too", "Coller aussi le passage utile"),
         hint: say(
-          "Claude opens this page when you press Run, if the site allows it. A pasted passage works everywhere.",
-          "Claude ouvre cette page avec « Exécuter », si le site l'accepte. Un passage collé marche partout.",
+          "Not every model can open this page, and some sites refuse. A pasted passage works everywhere.",
+          "Tous les modèles ne savent pas ouvrir cette page, et certains sites refusent. Un passage collé marche partout.",
         ),
         action: say("Paste a passage", "Coller un passage"),
         focus: "field-rag",

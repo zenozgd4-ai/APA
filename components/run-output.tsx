@@ -4,12 +4,6 @@ import { lazy, Suspense } from "react";
 import { useLocale } from "@/components/providers";
 import type { RunResult } from "@/lib/engine/types";
 
-const PROVIDER_NAMES: Record<string, string> = {
-  openai: "OpenAI",
-  anthropic: "Claude",
-  gemini: "Gemini",
-};
-
 function PlainAnswer({ text }: { text: string }) {
   return (
     <div className="output" dir="auto">
@@ -53,7 +47,6 @@ function Pages({ label, note, pages }: { label: string; note?: string; pages: st
 export function RunOutput({ result, id }: { result: RunResult; id?: string }) {
   const { t } = useLocale();
   const live = result.mode === "live";
-  const provider = result.provider ? (PROVIDER_NAMES[result.provider] ?? result.provider) : "";
 
   return (
     <div id={id} className="grid min-w-0 scroll-mt-24 grid-cols-[minmax(0,1fr)] gap-2">
@@ -61,7 +54,7 @@ export function RunOutput({ result, id }: { result: RunResult; id?: string }) {
         <h3 className="font-semibold">{t.result}</h3>
         <span className="result-tag" data-live={live}>
           {live ? t.liveResult : t.sampleResult}
-          {live && provider ? ` (${provider})` : ""}
+          {live && result.provider ? ` (${result.provider})` : ""}
         </span>
       </div>
       {DATA.test(result.text) ? (
