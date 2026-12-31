@@ -111,34 +111,18 @@ const RULE = {
 
 /** For a short request sent almost as it is: written as the person who asks would say it. */
 const LIGHT = {
-  mySituation: {
-    en: "Fit the answer to my situation, and leave out advice that does not work or carries a risk.",
-    fr: "Adaptez la réponse à ma situation, et écartez les conseils qui ne marchent pas ou présentent un risque.",
+  // Longer rules made the answers longer, and judged worse than those of the bare request.
+  askAfter: {
+    en: "Give a useful answer now. End with the two or three questions whose answers would change your advice the most.",
+    fr: "Donnez une réponse utile dès maintenant. Terminez par les deux ou trois questions dont la réponse changerait le plus vos conseils.",
   },
-  realFigures: {
-    en: "Check that quantities are realistic and that totals add up.",
-    fr: "Vérifiez que les quantités sont réalistes et que les totaux sont justes.",
-  },
-  eachCase: {
-    en: "If it depends on my situation, give the answer for each case.",
-    fr: "Si cela dépend de ma situation, donnez la réponse pour chaque cas.",
-  },
-  sayUnsure: {
-    en: "Do not invent anything: if you are not sure of a point, or if a figure or a rule may have changed, say so where it appears.",
-    fr: "N'inventez rien : si vous n'êtes pas sûr d'un point, ou si un chiffre ou une règle a pu changer, dites-le à cet endroit.",
-  },
-  myBlanks: {
-    en: "Invent nothing about my situation: leave in square brackets what is missing or uncertain.",
-    fr: "N'inventez rien sur ma situation : laissez entre crochets ce qui manque ou reste incertain.",
+  askAfterText: {
+    en: "Give a useful answer now. End with the two or three questions whose answers would change this text the most.",
+    fr: "Donnez une réponse utile dès maintenant. Terminez par les deux ou trois questions dont la réponse changerait le plus ce texte.",
   },
   nothingElse: {
     en: "Do not invent anything else about my situation.",
     fr: "N'inventez rien d'autre sur ma situation.",
-  },
-  // Without it, these sentences came back as headings in the answer.
-  unsaid: {
-    en: "Follow these instructions without mentioning them.",
-    fr: "Suivez ces consignes sans en parler.",
   },
 } satisfies Record<string, Wording>;
 
@@ -162,18 +146,6 @@ const RULES_BY_KIND: Record<TaskKind, Wording[]> = {
 
 const IDEAS = /(?<!\p{L})(?:id[ée]es?|ideas?)(?!\p{L})/iu;
 
-function lightRulesOf(task: string, kind: TaskKind): Wording[] {
-  if (kind === "writing") return [LIGHT.myBlanks, LIGHT.unsaid];
-  if (kind === "analysis") return [LIGHT.eachCase, LIGHT.sayUnsure, LIGHT.unsaid];
-  return [
-    NAMED_READER.test(task) ? RULE.namedReader : LIGHT.mySituation,
-    ...(IDEAS.test(task) ? [RULE.severalIdeas] : []),
-    ...(hasFigures(task) ? [LIGHT.realFigures] : []),
-    LIGHT.sayUnsure,
-    LIGHT.unsaid,
-  ];
-}
-
 function rulesOf(spec: PromptSpec, kind: TaskKind): Wording[] {
   if (kind === "writing" && reworksText(spec.task)) {
     return [asksToTranslate(spec.task) ? RULE.otherLanguage : RULE.faithful, RULE.natural];
@@ -196,7 +168,7 @@ function rulesOf(spec: PromptSpec, kind: TaskKind): Wording[] {
 export function rulesFor(spec: PromptSpec, light = true): string[] {
   const kind = detectTaskKind(spec.task);
   if (light && plainRequest(spec)) {
-    return lightRulesOf(spec.task, kind).map((rule) => rule[spec.locale]);
+    return [LIGHT[kind === "writing" ? "askAfterText" : "askAfter"][spec.locale]];
   }
   const rules = rulesOf(spec, kind);
   const withText =
@@ -205,10 +177,7 @@ export function rulesFor(spec: PromptSpec, light = true): string[] {
   return (withText ? [RULE.stayWithText, ...rules] : rules).map((rule) => rule[spec.locale]);
 }
 
-/**
- * Once the person has described their case, one rule is enough: the others made the answers
- * stiffer, with blanks to fill in, and judged worse. The visitor's own rules stay.
- */
+/** Once the person has described their case, one rule is enough. The visitor's own rules stay. */
 export function rulesForKnownCase(spec: PromptSpec): string[] {
   const ours = engineRules().flatMap((rule) => [rule.en, rule.fr]);
   const own = spec.constraints.map((rule) => rule.trim()).filter((rule) => rule && !ours.includes(rule));

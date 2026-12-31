@@ -231,7 +231,7 @@ function lightSections(spec: PromptSpec): PromptSection[] {
         ? shapeInstructions(spec)
         : details
           ? answerForKnownCase(spec)
-          : lightAnswer(spec);
+          : "";
     if (text) sections.push({ id: "structured", parts: ["structured"], text });
   }
   if (spec.techniques.includes("constraints")) {
@@ -244,30 +244,6 @@ function lightSections(spec: PromptSpec): PromptSection[] {
 function answerForKnownCase({ task, locale }: PromptSpec): string {
   if (detectTaskKind(task) !== "writing") return "";
   return tx(locale, "Give a version that is ready to send.", "Donnez une version prête à envoyer.");
-}
-
-function lightAnswer(spec: PromptSpec): string {
-  const { locale } = spec;
-  switch (detectTaskKind(spec.task)) {
-    case "writing":
-      return tx(
-        locale,
-        "Start with a version that is ready to send. Then add, separately, a variant in another tone and the few tips that really help.",
-        "Commencez par une version prête à envoyer. Ajoutez ensuite, à part, une variante d'un autre ton et les quelques conseils vraiment utiles.",
-      );
-    case "analysis":
-      return tx(
-        locale,
-        "Tell me clearly what I should do, step by step.",
-        "Dites-moi clairement ce que je devrais faire, étape par étape.",
-      );
-    default:
-      return tx(
-        locale,
-        "Give a complete, concrete answer that can be used as it is.",
-        "Donnez une réponse complète et concrète, utilisable telle quelle.",
-      );
-  }
 }
 
 function notesOnly(locale: Locale): string {

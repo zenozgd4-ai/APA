@@ -5,7 +5,7 @@ import { roleClashes } from "./role";
 import { detailLines, questionField, questionsFor } from "./questions";
 import { hasPassage, namesPage, onlyLinks, PROMPT_LIMIT } from "./sources";
 import { createId } from "./spec";
-import { rulesFor } from "./rules";
+import { isLight, rulesFor } from "./rules";
 import { TECHNIQUES, TECHNIQUE_MAP } from "./techniques";
 import { tx } from "./text";
 import type {
@@ -87,7 +87,7 @@ export function isFilled(spec: PromptSpec, id: PartId): boolean {
     case "fewShot":
       return spec.examples.some((example) => example.input.trim() && example.output.trim());
     case "constraints":
-      return rules(spec).length >= 2;
+      return rules(spec).length >= 2 || isLight(spec);
     case "structured":
       return spec.outputFormat !== "free";
     default:
@@ -396,6 +396,8 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
     action: say("Add them", "Les ajouter"),
     ...fitPart(spec, "constraints"),
   });
+  // A light prompt asks for what is missing. More rules did not make its answers any better.
+  const light = isLight(spec);
   inspect(
     {
       id: "guard",
@@ -412,7 +414,7 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
       id: "unknown",
       gauge: "reliability",
       label: say("The model may say it does not know", "Le modèle peut dire qu'il ne sait pas"),
-      passed: guarded && rules(spec).some((rule) => UNKNOWN_RULE.test(rule)),
+      passed: guarded && (light || rules(spec).some((rule) => UNKNOWN_RULE.test(rule))),
       weight: 25,
       repair: guarded ? "rule:unknown" : "part:constraints",
     },
@@ -434,7 +436,7 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
       id: "invention",
       gauge: "reliability",
       label: say("Invention is ruled out", "L'invention est exclue"),
-      passed: guarded && rules(spec).some((rule) => INVENTION_RULE.test(rule)),
+      passed: guarded && (light || rules(spec).some((rule) => INVENTION_RULE.test(rule))),
       weight: 25,
       repair: guarded ? "rule:invention" : "part:constraints",
     },
