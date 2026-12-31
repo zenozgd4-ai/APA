@@ -51,6 +51,19 @@ export function defaultChain(locale: Locale): ChainStep[] {
   ];
 }
 
+/** Earlier wordings of the first step: whoever changed another step has them saved. */
+const RETIRED_INSTRUCTIONS = [
+  "Extract the facts, constraints, and open questions from the source material. Do not analyze yet.",
+  "Extrayez les faits, les contraintes et les questions ouvertes du matériel source. N'analysez pas encore.",
+];
+
+/** Brings a saved step up to date, unless the visitor wrote it. */
+export function renewStep(step: ChainStep, locale: Locale): ChainStep {
+  return RETIRED_INSTRUCTIONS.includes(step.instruction.trim())
+    ? { ...step, instruction: defaultChain(locale)[0].instruction }
+    : step;
+}
+
 export function assembleChain(
   spec: PromptSpec,
   steps: ChainStep[],
