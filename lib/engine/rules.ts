@@ -1,5 +1,6 @@
 import { plainRequest } from "./analyze";
 import { asksForCode, asksToTranslate, detectTaskKind, reworksText } from "./detect";
+import { jobOf } from "./jobs";
 import { askedForm, hasFigures } from "./request";
 import { RETIRED_RULES, defaultConstraints } from "./techniques";
 import type { Locale, PromptSpec, TaskKind } from "./types";
@@ -34,6 +35,10 @@ const RULE = {
   usualCase: {
     en: "If the request leaves something open, take the most common case and say which in one line, instead of asking questions.",
     fr: "Si la demande laisse un point ouvert, prenez le cas le plus courant et dites-le en une ligne, au lieu de poser des questions.",
+  },
+  notAssumed: {
+    en: "Assume nothing about the person that the task does not say: job, income, rights, family, health. If the answer depends on it, give both cases: “if…, then…”.",
+    fr: "Ne supposez rien sur la personne que la tâche ne dit pas : statut, revenus, droits, famille, santé. Si la réponse en dépend, donnez les deux cas : « si…, alors… ».",
   },
   namedReader: {
     en: "Speak directly to the person named in the request: words they use, one image from daily life, and examples they may really come across.",
@@ -124,6 +129,10 @@ const LIGHT = {
     en: "Do not invent anything else about my situation.",
     fr: "N'inventez rien d'autre sur ma situation.",
   },
+  nothingElseAtWork: {
+    en: "Do not invent anything else about my business.",
+    fr: "N'inventez rien d'autre sur mon activité.",
+  },
 } satisfies Record<string, Wording>;
 
 /** "Explain to my mother", "explique à un enfant de 8 ans": the answer is for that person. */
@@ -177,11 +186,28 @@ export function rulesFor(spec: PromptSpec, light = true): string[] {
   return (withText ? [RULE.stayWithText, ...rules] : rules).map((rule) => rule[spec.locale]);
 }
 
+export function writtenRules(spec: PromptSpec): string[] {
+  return spec.constraints.map((rule) => rule.trim()).filter(Boolean);
+}
+
+/**
+ * Told to take the most common case, a chain decided that the person had been an employee, and
+ * counted on benefits nobody had mentioned. A later step then took it for a fact.
+ */
+export function rulesAboutPerson(spec: PromptSpec): string[] {
+  const rules = writtenRules(spec);
+  const advises = ["general", "analysis"].includes(detectTaskKind(spec.task));
+  if (!advises || asksForCode(spec.task)) return rules;
+  const usual: string[] = Object.values(RULE.usualCase);
+  return [...rules.filter((rule) => !usual.includes(rule)), RULE.notAssumed[spec.locale]];
+}
+
 /** Once the person has described their case, one rule is enough. The visitor's own rules stay. */
 export function rulesForKnownCase(spec: PromptSpec): string[] {
   const ours = engineRules().flatMap((rule) => [rule.en, rule.fr]);
-  const own = spec.constraints.map((rule) => rule.trim()).filter((rule) => rule && !ours.includes(rule));
-  return [...own, LIGHT.nothingElse[spec.locale]];
+  const own = writtenRules(spec).filter((rule) => !ours.includes(rule));
+  const rule = jobOf(spec.task) ? LIGHT.nothingElseAtWork : LIGHT.nothingElse;
+  return [...own, rule[spec.locale]];
 }
 
 /** Every rule the engine writes, in both languages. */

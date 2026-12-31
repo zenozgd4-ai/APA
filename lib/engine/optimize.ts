@@ -1,4 +1,6 @@
 import { detectTaskKind, needsSource, PARTS_BY_KIND, plainRequest, recommendTechniques } from "./analyze";
+import { hasField } from "./fields";
+import { placeFor, sortsNoText } from "./jobs";
 import { KNOWLEDGE_ROLE, RETIRED_ROLES, ROLE_BY_KIND } from "./role";
 import { askedFields, askedForm, fieldsSchema, isFieldsSchema } from "./request";
 import { engineRules, isLight, rulesFor } from "./rules";
@@ -113,5 +115,9 @@ export function translateCriterion(task: string, locale: Locale): string {
 }
 
 export function rewriteTask(spec: PromptSpec): string {
-  return ownTask(spec.task);
+  const task = ownTask(spec.task);
+  // An order to sort, with nothing to sort: the place of the text is part of the prompt.
+  const lacksText =
+    sortsNoText(task) && !hasField(task) && !spec.documents.some((doc) => doc.body.trim());
+  return lacksText ? `${task}\n\n${placeFor(task, spec.locale)}` : task;
 }

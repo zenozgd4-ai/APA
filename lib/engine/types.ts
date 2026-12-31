@@ -35,11 +35,20 @@ export type SourceDoc = {
   body: string;
 };
 
+/** One set of values for the places left to fill, to try the prompt on. */
+export type TestCase = {
+  values: Record<string, string>;
+  /** What the answer should hold, when it can be told in advance. */
+  expected: string;
+};
+
 export type PromptSpec = {
   locale: Locale;
   task: string;
   /** What the person said about their situation, by question. */
   details?: Record<string, string>;
+  /** Values for the {{places}} of a prompt used again and again. The first ones are the studio's. */
+  cases?: TestCase[];
   role: string;
   techniques: TechniqueId[];
   examples: FewShotExample[];

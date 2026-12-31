@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useReading } from "@/components/attach-document";
 import { CopyButton } from "@/components/copy-button";
+import { FillFields } from "@/components/fill-fields";
 import { PageHeading } from "@/components/page-heading";
 import { useLocale } from "@/components/providers";
 import { RunOutput } from "@/components/run-output";
@@ -19,6 +20,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { assembleChain, defaultChain, fillPreviousOutput } from "@/lib/engine/chain";
+import {
+  emptyField,
+  fieldId,
+  fillFields,
+  filledSpec,
+  firstValues,
+} from "@/lib/engine/fields";
 import { withTask } from "@/lib/engine/questions";
 import { createId } from "@/lib/engine/spec";
 import type { ChainStep, RunResult } from "@/lib/engine/types";
@@ -78,6 +86,7 @@ export function ChainsWorkbench() {
     [steps, locale],
   );
   const lastId = assembled.at(-1)?.id;
+  const values = firstValues(spec);
 
   function editStep(id: string, patch: Partial<ChainStep>) {
     writeChain(
@@ -100,6 +109,12 @@ export function ChainsWorkbench() {
       taskRef.current?.focus();
       return;
     }
+    const missing = emptyField(spec, values);
+    if (missing) {
+      setError({ stepId: null, text: t.fieldEmpty.replace("{name}", missing) });
+      document.getElementById(fieldId(missing))?.focus();
+      return;
+    }
     const plan = all ? assembled : assembled.slice(first, first + 1);
     const controller = new AbortController();
     request.current = controller;
@@ -112,8 +127,8 @@ export function ChainsWorkbench() {
       setRunning({ index: first + offset, all });
       try {
         const result = await requestRun(
-          spec,
-          fillPreviousOutput(step.prompt, previous || t.previousOutput),
+          filledSpec(spec, values),
+          fillPreviousOutput(fillFields(step.prompt, values), previous || t.previousOutput),
           controller.signal,
         );
         previous = result.text;
@@ -149,6 +164,7 @@ export function ChainsWorkbench() {
             placeholder={t.taskPlaceholder}
             className="min-h-24"
           />
+          <FillFields spec={spec} onChange={writeDraft} />
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Button
               variant="start"
@@ -229,12 +245,12 @@ export function ChainsWorkbench() {
                     <h3 className="font-semibold">{t.prompt}</h3>
                     <CopyButton
                       size="sm"
-                      text={step.prompt}
+                      text={fillFields(step.prompt, values)}
                       label={`${t.copyPrompt}: ${name}`}
                     />
                   </div>
                   <pre tabIndex={0} className="output max-h-56 overflow-auto">
-                    {step.prompt}
+                    {fillFields(step.prompt, values)}
                   </pre>
                   <Button
                     variant="outline"

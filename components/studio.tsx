@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { AttachDocument, useReading } from "@/components/attach-document";
 import { CopyButton } from "@/components/copy-button";
 import { EngineView } from "@/components/engine-view";
+import { FillFields } from "@/components/fill-fields";
 import { Instruments } from "@/components/instruments";
 import { useOwnKey } from "@/components/own-key";
 import { PartsTray } from "@/components/parts-tray";
@@ -27,6 +28,15 @@ import type { PartId } from "@/lib/engine/accents";
 import { assemblePrompt, assembleSections } from "@/lib/engine/assemble";
 import { kindLabel, recommendTechniques } from "@/lib/engine/analyze";
 import { partStates, scorePrompt } from "@/lib/engine/diagnose";
+import {
+  emptyField,
+  fieldId,
+  fieldNames,
+  fillFields,
+  filledSpec,
+  firstValues,
+  MAX_FIELDS,
+} from "@/lib/engine/fields";
 import { optimizeSpec, rewriteTask } from "@/lib/engine/optimize";
 import { withTask } from "@/lib/engine/questions";
 import { rulesFor } from "@/lib/engine/rules";
@@ -75,12 +85,27 @@ export function Studio() {
 
   const sections = useMemo(() => assembleSections(spec), [spec]);
   const assembled = useMemo(() => assemblePrompt(spec), [spec]);
+  const values = firstValues(spec);
+  const filled = useMemo(() => fillFields(assembled, values), [assembled, values]);
   const score = useMemo(() => scorePrompt(spec, assembled), [spec, assembled]);
   const recommended = useMemo(() => recommendTechniques(spec), [spec]);
   const states = useMemo(() => partStates(spec), [spec]);
 
   function update<K extends keyof PromptSpec>(key: K, value: PromptSpec[K]) {
     writeDraft({ ...spec, [key]: value });
+  }
+
+  /** Puts a {{place}} at the cursor, for a prompt that is used again with another text. */
+  function addField() {
+    const names = fieldNames(spec);
+    let name: string = t.fieldName;
+    for (let n = 2; names.includes(name); n += 1) name = `${t.fieldName} ${n}`;
+    const at = taskRef.current?.selectionEnd ?? spec.task.length;
+    const [before, after] = [spec.task.slice(0, at), spec.task.slice(at)];
+    const gap = before && !/\s$/.test(before) ? " " : "";
+    const end = after && !/^[\s.,;:!?)]/.test(after) ? " " : "";
+    writeDraft({ ...spec, task: `${before}${gap}{{${name}}}${end}${after}` });
+    window.setTimeout(() => document.getElementById(fieldId(name))?.focus(), 50);
   }
 
   function applyRepair(repair: Repair) {
@@ -101,11 +126,17 @@ export function Studio() {
       taskRef.current?.focus();
       return;
     }
+    const missing = emptyField(spec, values);
+    if (missing) {
+      setRunError(t.fieldEmpty.replace("{name}", missing));
+      document.getElementById(fieldId(missing))?.focus();
+      return;
+    }
     setRunning(true);
     setEngineOn(true);
     setRunError("");
     try {
-      setResult(await requestRun(spec, assembled));
+      setResult(await requestRun(filledSpec(spec, values), filled));
     } catch (cause) {
       setRunError(runErrorText(cause, t));
     } finally {
@@ -189,6 +220,7 @@ export function Studio() {
               className="min-h-32"
             />
             <QuickQuestions spec={spec} onAnswer={(details) => update("details", details)} />
+            <FillFields spec={spec} onChange={writeDraft} />
             <div className="flex flex-wrap gap-2">
               <Button
                 onClick={() => {
@@ -213,6 +245,11 @@ export function Studio() {
               >
                 {t.applyRecommended}
               </Button>
+              {fieldNames(spec).length < MAX_FIELDS ? (
+                <Button variant="outline" onClick={addField}>
+                  {t.fieldAdd}
+                </Button>
+              ) : null}
             </div>
             <AttachDocument />
           </div>
@@ -243,11 +280,11 @@ export function Studio() {
             <div>
               <h2 className="panel-title">{t.assembled}</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                {t.promptNote} {assembled.length.toLocaleString(locale)} {t.characters}.
+                {t.promptNote} {filled.length.toLocaleString(locale)} {t.characters}.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <CopyButton text={assembled} />
+              <CopyButton text={filled} />
               <Button variant="outline" onClick={() => setSaveOpen(true)}>
                 {t.save}
               </Button>
@@ -286,7 +323,7 @@ export function Studio() {
                     : undefined
                 }
               >
-                {section.text}
+                {fillFields(section.text, values)}
               </div>
             ))}
           </div>

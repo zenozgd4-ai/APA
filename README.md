@@ -18,8 +18,10 @@ The renderer in `lib/machine`, the logo, and the styles were written for this pr
 - **Dials**: the quality score, and the four readings it is made of: clarity, assembly, reliability, and load. Each lost point is listed with a fix. The dials apply fixed rules to the prompt (`lib/engine/diagnose.ts`); they do not judge a model's answer.
 - **Auto-optimize**: the engine recommends techniques for the task type and rewrites the success criteria.
 - **Your case**: two or three short, optional questions chosen by rules, without any AI. The answers go in the prompt.
+- **Professional work**: a system prompt, a plan, a document, a text to publish, code, sorting, or extraction each get their own questions.
+- **Texts that change**: write `{{message}}` in the task, save the prompt once, and fill it with another text each time.
 - **Chains**: split the task into sequential steps, where each step output feeds the next. Run one step, or all of them in order. The steps are saved in the browser, one list per language.
-- **Lab**: compare a direct prompt with stronger styles on the same task.
+- **Lab**: compare a direct prompt with stronger styles on the same task, and try a reusable prompt on up to five examples with known answers.
 - **Library**: save versions in the browser, with JSON export and import.
 - **Guide**: explain each technique and when to use it.
 

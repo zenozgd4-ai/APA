@@ -1,7 +1,8 @@
 import { asksForCode, detectTaskKind, namesSource } from "./detect";
+import { jobBrief } from "./jobs";
 import { detailsText, detailsTitle } from "./questions";
 import { askedForm, askedLanguage, askedLimits, hasFigures } from "./request";
-import { isLight, rulesForKnownCase } from "./rules";
+import { isLight, rulesAboutPerson, rulesForKnownCase, writtenRules } from "./rules";
 import { onlyLinks } from "./sources";
 import { tx } from "./text";
 import type { PartId } from "./accents";
@@ -20,14 +21,24 @@ function section(title: string, body: string): string {
   return `## ${title}\n${body.trim()}`;
 }
 
-/** `lastStep` is for the step that ends a chain: its output goes to the reader, not to a next step. */
-export function assemblePrompt(spec: PromptSpec, lastStep = false): string {
-  return assembleSections(spec, lastStep)
+/**
+ * One step of a chain. It is kept apart from the task: read as part of it, a step that says
+ * "write the result" turned a plan into a text to copy, without a single heading.
+ */
+export type StepText = {
+  title: string;
+  body: string;
+  /** The output of the last step goes to the reader, not to a next step. */
+  last: boolean;
+};
+
+export function assemblePrompt(spec: PromptSpec, step?: StepText): string {
+  return assembleSections(spec, step)
     .map((block) => block.text)
     .join("\n\n");
 }
 
-export function assembleSections(spec: PromptSpec, lastStep = false): PromptSection[] {
+export function assembleSections(spec: PromptSpec, step?: StepText): PromptSection[] {
   if (isLight(spec)) return lightSections(spec);
   const locale = spec.locale;
   const blocks: PromptSection[] = [];
@@ -37,6 +48,7 @@ export function assembleSections(spec: PromptSpec, lastStep = false): PromptSect
   const enabled = new Set(spec.techniques);
   const kind = detectTaskKind(spec.task);
   // What the task asks of its answer is for the last step. The others only prepare it.
+  const lastStep = step?.last ?? false;
   const preparing = enabled.has("chaining") && !lastStep;
 
   if (enabled.has("role") && spec.role.trim()) {
@@ -105,6 +117,13 @@ export function assembleSections(spec: PromptSpec, lastStep = false): PromptSect
 
   const details = detailsText(spec);
   if (details) add("details", ["task"], section(detailsTitle(locale), details));
+  if (step) add("step", ["chaining"], section(step.title, step.body));
+  const brief = preparing ? "" : jobBrief(spec);
+  if (brief) {
+    add("brief", ["structured"],
+      section(tx(locale, "What a good result holds", "Ce que contient un bon résultat"), brief),
+    );
+  }
 
   if (enabled.has("fewShot")) {
     const examples = spec.examples.filter(
@@ -175,8 +194,8 @@ export function assembleSections(spec: PromptSpec, lastStep = false): PromptSect
         lastStep
           ? tx(
               locale,
-              "This is the last step of a chain. Give only its result, ready to use. The notes from earlier steps are there to help you write it: do not repeat them. Give what the original task asks for, even if the notes advise something else: mention that other way in two sentences at most.",
-              "Ceci est la dernière étape d'une chaîne. Donnez seulement son résultat, prêt à utiliser. Les notes des étapes précédentes vous aident à l'écrire : ne les recopiez pas. Donnez ce que la tâche d'origine demande, même si les notes conseillent autre chose : signalez alors cette autre voie en deux phrases au plus.",
+              "This is the last step of a chain. Give only its result, ready to use. The notes from earlier steps are there to help you write it: do not repeat them. Give what the original task asks for, even if the notes advise something else: mention that other way in two sentences at most.\nFor a budget or a schedule, write the sum under the list, as in 1200 + 300 + 500 = 2000. If the total goes over what is available, lower some amounts and add up again.",
+              "Ceci est la dernière étape d'une chaîne. Donnez seulement son résultat, prêt à utiliser. Les notes des étapes précédentes vous aident à l'écrire : ne les recopiez pas. Donnez ce que la tâche d'origine demande, même si les notes conseillent autre chose : signalez alors cette autre voie en deux phrases au plus.\nPour un budget ou un planning, écrivez l'addition sous la liste, comme 1200 + 300 + 500 = 2000. Si le total dépasse ce qui est disponible, baissez des montants et refaites l'addition.",
             )
           : tx(
               locale,
@@ -188,7 +207,7 @@ export function assembleSections(spec: PromptSpec, lastStep = false): PromptSect
   }
 
   if (enabled.has("constraints")) {
-    const rules = spec.constraints.map((rule) => rule.trim()).filter(Boolean);
+    const rules = step || details ? rulesAboutPerson(spec) : writtenRules(spec);
     const limits = preparing ? [] : askedLimits(spec.task, kind);
     const lists = [
       limits.length > 0 &&
@@ -219,7 +238,7 @@ function lightSections(spec: PromptSpec): PromptSection[] {
   const details = detailsText(spec);
   const rules = details
     ? rulesForKnownCase(spec)
-    : spec.constraints.map((rule) => rule.trim()).filter(Boolean);
+    : writtenRules(spec);
   const sections: PromptSection[] = [{ id: "task", parts: ["task"], text: spec.task.trim() }];
   if (details) {
     const title = `${detailsTitle(spec.locale)}${tx(spec.locale, ":", " :")}`;
@@ -229,7 +248,9 @@ function lightSections(spec: PromptSpec): PromptSection[] {
     const text =
       spec.outputFormat !== "markdown"
         ? shapeInstructions(spec)
-        : details
+        : jobBrief(spec)
+          ? jobBrief(spec)
+          : details
           ? answerForKnownCase(spec)
           : "";
     if (text) sections.push({ id: "structured", parts: ["structured"], text });

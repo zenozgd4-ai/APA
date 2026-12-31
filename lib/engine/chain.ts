@@ -1,5 +1,4 @@
 import { assemblePrompt } from "./assemble";
-import { detailsText, detailsTitle } from "./questions";
 import { namesSource } from "./detect";
 import { withAllParts } from "./optimize";
 import { cloneSpec } from "./spec";
@@ -71,7 +70,6 @@ export function assembleChain(
   steps: ChainStep[],
 ): AssembledChainStep[] {
   const spec = withAllParts(current);
-  const details = detailsText(spec);
   return steps.map((step, index) => {
     const stepSpec = cloneSpec(spec);
     stepSpec.techniques = Array.from(new Set([...stepSpec.techniques, "chaining"]));
@@ -84,26 +82,17 @@ export function assembleChain(
             `Voici la sortie de l'étape précédente, comme base de travail :\n<etape_precedente>\n${PREVIOUS_OUTPUT}\n</etape_precedente>`,
           );
 
-    // With the text of the step in it, the task no longer calls for the same questions.
-    stepSpec.details = undefined;
-    stepSpec.task = [
-      spec.task.trim(),
-      details && `${detailsTitle(spec.locale)}${tx(spec.locale, ":", " :")}\n${details}`,
-      "",
-      tx(
-        spec.locale,
-        `Step ${index + 1}: ${step.title}`,
-        `Étape ${index + 1} : ${step.title}`,
-      ),
-      step.instruction.trim(),
-      previous,
-    ]
-      .filter((line) => line !== "")
-      .join("\n");
-
     return {
       ...step,
-      prompt: assemblePrompt(stepSpec, index === steps.length - 1),
+      prompt: assemblePrompt(stepSpec, {
+        title: tx(
+          spec.locale,
+          `Step ${index + 1}: ${step.title}`,
+          `Étape ${index + 1} : ${step.title}`,
+        ),
+        body: [step.instruction.trim(), previous].filter(Boolean).join("\n"),
+        last: index === steps.length - 1,
+      }),
     };
   });
 }

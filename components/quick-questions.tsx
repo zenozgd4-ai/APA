@@ -3,7 +3,8 @@
 import { useLocale } from "@/components/providers";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { questionField, questionsFor } from "@/lib/engine/questions";
+import { Textarea } from "@/components/ui/textarea";
+import { asksAtLength, questionField, questionsFor } from "@/lib/engine/questions";
 import type { PromptSpec } from "@/lib/engine/types";
 
 /** What the model cannot guess about the person who asks. Every answer is optional. */
@@ -17,6 +18,7 @@ export function QuickQuestions({
   const { locale, t } = useLocale();
   const questions = questionsFor(spec.task);
   if (questions.length === 0) return null;
+  const long = asksAtLength(spec.task);
 
   return (
     <fieldset className="grid min-w-0 gap-3">
@@ -27,13 +29,23 @@ export function QuickQuestions({
           <Label htmlFor={questionField(id)} className="leading-snug">
             {ask[locale]}
           </Label>
-          <Input
-            id={questionField(id)}
-            value={spec.details?.[id] ?? ""}
-            onChange={(event) => onAnswer({ ...spec.details, [id]: event.target.value })}
-            maxLength={300}
-            autoComplete="off"
-          />
+          {long ? (
+            <Textarea
+              id={questionField(id)}
+              value={spec.details?.[id] ?? ""}
+              onChange={(event) => onAnswer({ ...spec.details, [id]: event.target.value })}
+              maxLength={2000}
+              className="max-h-60 min-h-16"
+            />
+          ) : (
+            <Input
+              id={questionField(id)}
+              value={spec.details?.[id] ?? ""}
+              onChange={(event) => onAnswer({ ...spec.details, [id]: event.target.value })}
+              maxLength={300}
+              autoComplete="off"
+            />
+          )}
         </div>
       ))}
     </fieldset>

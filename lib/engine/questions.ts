@@ -1,4 +1,5 @@
 import { asksForCode, detectTaskKind, namesSource, reworksText } from "./detect";
+import { jobOf, sortsNoText, type JobId } from "./jobs";
 import { tx } from "./text";
 import type { Locale, PromptSpec, TaskKind } from "./types";
 
@@ -138,7 +139,135 @@ const QUESTION = {
     ask: { en: "What should be avoided?", fr: "Que faut-il éviter ?" },
     label: { en: "To avoid", fr: "À éviter" },
   },
+  business: {
+    id: "business",
+    ask: {
+      en: "Which business is it for, and who are its customers?",
+      fr: "Pour quelle activité, et qui sont les clients ?",
+    },
+    label: { en: "Business and customers", fr: "Activité et clients" },
+  },
+  knows: {
+    id: "knows",
+    ask: {
+      en: "What must it know: prices, delays, opening hours, rules, usual requests?",
+      fr: "Que doit-il savoir : prix, délais, horaires, règles, demandes courantes ?",
+    },
+    label: { en: "What it must know", fr: "Ce qu'il doit savoir" },
+  },
+  never: {
+    id: "never",
+    ask: {
+      en: "What must it never do, and when does a person take over (which contact)?",
+      fr: "Que ne doit-il jamais faire, et quand une personne prend-elle le relais (quel contact) ?",
+    },
+    label: { en: "Never do, and when a person takes over", fr: "Jamais, et relais par une personne" },
+  },
+  goal: {
+    id: "goal",
+    ask: {
+      en: "Which result do you want, in figures, and by when?",
+      fr: "Quel résultat voulez-vous, en chiffres, et pour quand ?",
+    },
+    label: { en: "Result wanted, and date", fr: "Résultat voulu, et date" },
+  },
+  resources: {
+    id: "resources",
+    ask: {
+      en: "Which budget, people, and assets do you have, and what do you refuse to do?",
+      fr: "Quel budget, quelles personnes et quels atouts avez-vous, et que refusez-vous de faire ?",
+    },
+    label: { en: "Means, assets, and refusals", fr: "Moyens, atouts et refus" },
+  },
+  decides: {
+    id: "decides",
+    ask: {
+      en: "Who will read it, what must they do next, and what worries them?",
+      fr: "Qui va le lire, que doit faire cette personne ensuite, et qu'est-ce qui l'inquiète ?",
+    },
+    label: { en: "Reader, next step, and worries", fr: "Lecteur, suite attendue et inquiétudes" },
+  },
+  content: {
+    id: "content",
+    ask: {
+      en: "Which facts, figures, dates, and conditions must be in it?",
+      fr: "Quels faits, chiffres, dates et conditions faut-il y mettre ?",
+    },
+    label: { en: "Facts, figures, dates, conditions", fr: "Faits, chiffres, dates, conditions" },
+  },
+  form: {
+    id: "form",
+    ask: {
+      en: "Which length and tone, and what is to be avoided or left out?",
+      fr: "Quelle longueur et quel ton, et que faut-il éviter ou exclure ?",
+    },
+    label: { en: "Length, tone, and what to avoid", fr: "Longueur, ton et choses à éviter" },
+  },
+  runs: {
+    id: "runs",
+    ask: {
+      en: "Which language and version, where does it run, and what is allowed (libraries)?",
+      fr: "Quel langage et quelle version, où le code tourne-t-il, et qu'est-ce qui est permis (bibliothèques) ?",
+    },
+    label: { en: "Language, place, and what is allowed", fr: "Langage, lieu et choses permises" },
+  },
+  data: {
+    id: "data",
+    ask: {
+      en: "What comes in (names, formats, an example), and what must come out?",
+      fr: "Qu'est-ce qui entre (noms, formats, un exemple), et que doit-il en sortir ?",
+    },
+    label: { en: "Input and expected output", fr: "Entrée et résultat attendu" },
+  },
+  edges: {
+    id: "edges",
+    ask: {
+      en: "Which rules must it follow, and what about errors and special cases?",
+      fr: "Quelles règles doit-il suivre, et que faire des erreurs et des cas particuliers ?",
+    },
+    label: { en: "Rules, errors, and special cases", fr: "Règles, erreurs et cas particuliers" },
+  },
+  labels: {
+    id: "labels",
+    ask: {
+      en: "Which labels, and what does each one mean?",
+      fr: "Quelles étiquettes, et que veut dire chacune ?",
+    },
+    label: { en: "Labels and their meaning", fr: "Étiquettes et leur sens" },
+  },
+  unsure: {
+    id: "unsure",
+    ask: {
+      en: "What to do with a doubtful case, or one that fits nowhere?",
+      fr: "Que faire d'un cas douteux, ou qui n'entre nulle part ?",
+    },
+    label: { en: "Doubtful cases", fr: "Cas douteux" },
+  },
+  fields: {
+    id: "fields",
+    ask: {
+      en: "Which pieces of information exactly, and written how (dates, amounts, units)?",
+      fr: "Quelles informations exactement, et écrites comment (dates, montants, unités) ?",
+    },
+    label: { en: "Information wanted, and its form", fr: "Informations voulues, et leur forme" },
+  },
+  missing: {
+    id: "missing",
+    ask: {
+      en: "What to do when one is missing, or appears twice?",
+      fr: "Que faire si l'une manque, ou apparaît deux fois ?",
+    },
+    label: { en: "When one is missing or repeated", fr: "Si l'une manque ou se répète" },
+  },
 } satisfies Record<string, Question>;
+
+const JOB_QUESTIONS: Record<JobId, Question[]> = {
+  assistant: [QUESTION.business, QUESTION.knows, QUESTION.never],
+  strategy: [QUESTION.business, QUESTION.goal, QUESTION.resources],
+  document: [QUESTION.decides, QUESTION.content, QUESTION.form],
+  content: [QUESTION.decides, QUESTION.content, QUESTION.form],
+  code: [QUESTION.runs, QUESTION.data, QUESTION.edges],
+};
 
 const OPEN_KINDS: TaskKind[] = ["general", "analysis", "writing"];
 /** A long request has already said most of it. */
@@ -168,6 +297,15 @@ const ASKING = /(?<!\p{L})(?:\p{L}+-(?:moi|nous)|(?:tell|give|show|help) (?:me|u
 export function questionsFor(task: string): Question[] {
   const text = task.trim().replaceAll("’", "'");
   const kind = detectTaskKind(text);
+  const job = jobOf(text);
+  if (job && text.split(/\s+/).length <= LONG_REQUEST && !namesSource(text)) {
+    return JOB_QUESTIONS[job];
+  }
+  if (sortsNoText(text)) {
+    return kind === "classification"
+      ? [QUESTION.labels, QUESTION.unsure]
+      : [QUESTION.fields, QUESTION.missing];
+  }
   if (
     text === "" ||
     !OPEN_KINDS.includes(kind) ||
@@ -206,6 +344,11 @@ export function questionsFor(task: string): Question[] {
   return ownCase ? [QUESTION.situation, QUESTION.tried, QUESTION.matters] : [];
 }
 
+/** Work holds more facts than a few words: prices, delays, rules. */
+export function asksAtLength(task: string): boolean {
+  return jobOf(task) !== null || sortsNoText(task);
+}
+
 /** The id of the field that holds the answer. */
 export function questionField(id: string): string {
   return `field-question-${id}`;
@@ -214,8 +357,13 @@ export function questionField(id: string): string {
 /** The answers that go with the task as it is now, one per line. */
 export function detailLines(spec: PromptSpec): string[] {
   if (!spec.details) return [];
+  // Where the answer has room for a list of prices, one per line, it stays a list.
+  const lineBreak = asksAtLength(spec.task) ? tx(spec.locale, "; ", " ; ") : " ";
   return questionsFor(spec.task).flatMap(({ id, label }) => {
-    const answer = spec.details?.[id]?.trim().replace(/\s+/g, " ");
+    const answer = spec.details?.[id]
+      ?.trim()
+      .replace(/\s*\n\s*/g, lineBreak)
+      .replace(/\s+/g, " ");
     if (!answer) return [];
     return [`- ${label[spec.locale]}${spec.locale === "fr" ? " :" : ":"} ${answer}`];
   });
@@ -236,10 +384,10 @@ export function detailsTitle(locale: Locale): string {
   return tx(locale, "What you need to know", "Ce qu'il faut savoir");
 }
 
-/** Changes the task. Answers given for another request must not follow it. */
+/** Changes the task. Answers and values given for another request must not follow it. */
 export function withTask(spec: PromptSpec, task: string): PromptSpec {
-  if (!spec.details || sameRequest(spec.task, task)) return { ...spec, task };
-  return { ...spec, task, details: undefined };
+  if ((!spec.details && !spec.cases) || sameRequest(spec.task, task)) return { ...spec, task };
+  return { ...spec, task, details: undefined, cases: undefined };
 }
 
 function sameRequest(before: string, after: string): boolean {

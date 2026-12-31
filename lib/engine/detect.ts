@@ -172,6 +172,11 @@ function requestOf(task: string): string {
   return text.length > 900 ? `${text.slice(0, 500)}\n${text.slice(-300)}` : text;
 }
 
+/** The request without accents or capitals, for patterns written without them. */
+export function plainText(task: string): string {
+  return withoutAccents(requestOf(task));
+}
+
 /** Does the task point to a document the model has to read? */
 export function namesSource(task: string): boolean {
   return NAMED_SOURCE.test(withoutAccents(requestOf(task)));

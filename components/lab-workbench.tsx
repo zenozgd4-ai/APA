@@ -6,9 +6,11 @@ import { CopyButton } from "@/components/copy-button";
 import { PageHeading } from "@/components/page-heading";
 import { useLocale } from "@/components/providers";
 import { RunOutput } from "@/components/run-output";
+import { TryCases } from "@/components/try-cases";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { emptyField, fillFields, filledSpec, firstValues } from "@/lib/engine/fields";
 import { buildLabVariants } from "@/lib/engine/lab";
 import { withTask } from "@/lib/engine/questions";
 import type { RunResult } from "@/lib/engine/types";
@@ -31,6 +33,8 @@ export function LabWorkbench() {
   const [running, setRunning] = useState<string | null>(null);
   const reading = useReading();
   const [error, setError] = useState<{ id: string; text: string } | null>(null);
+  const [trying, setTrying] = useState(false);
+  const values = firstValues(spec);
 
   const variants = useMemo(() => buildLabVariants(spec), [spec]);
 
@@ -39,10 +43,15 @@ export function LabWorkbench() {
       setError({ id, text: t.noTask });
       return;
     }
+    const missing = emptyField(spec, values);
+    if (missing) {
+      setError({ id, text: t.fieldEmpty.replace("{name}", missing) });
+      return;
+    }
     setRunning(id);
     setError(null);
     try {
-      const data = await requestRun(spec, prompt);
+      const data = await requestRun(filledSpec(spec, values), fillFields(prompt, values));
       setResults((current) => ({ ...current, [id]: data }));
     } catch (cause) {
       setError({ id, text: runErrorText(cause, t) });
@@ -68,6 +77,15 @@ export function LabWorkbench() {
           />
         </CardContent>
       </Card>
+      <TryCases
+        // The answers belong to one task: another one starts afresh.
+        key={`${locale} ${spec.task}`}
+        spec={spec}
+        variants={variants.filter(({ id }) => id === "naive" || id === "full")}
+        busy={running !== null || reading || trying}
+        onChange={writeDraft}
+        onBusy={setTrying}
+      />
       <div className="grid gap-4 lg:grid-cols-2">
         {variants.map((variant) => (
           <Card key={variant.id}>
@@ -95,18 +113,18 @@ export function LabWorkbench() {
                 <h3 className="font-semibold">{t.prompt}</h3>
                 <CopyButton
                   size="sm"
-                  text={variant.prompt}
+                  text={fillFields(variant.prompt, values)}
                   label={`${t.copyPrompt}: ${variant.name[locale]}`}
                 />
               </div>
               <pre tabIndex={0} className="output max-h-64 overflow-auto">
-                {variant.prompt}
+                {fillFields(variant.prompt, values)}
               </pre>
               <Button
                 variant="start"
                 className="self-start"
                 onClick={() => runVariant(variant.id, variant.prompt)}
-                disabled={running !== null || reading}
+                disabled={running !== null || reading || trying}
               >
                 {running === variant.id ? t.running : reading ? t.runWaits : t.run}
               </Button>

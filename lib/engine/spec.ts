@@ -60,6 +60,7 @@ export function cloneSpec(spec: PromptSpec): PromptSpec {
   return {
     ...spec,
     details: spec.details && { ...spec.details },
+    cases: spec.cases?.map((item) => ({ ...item, values: { ...item.values } })),
     techniques: [...spec.techniques],
     examples: spec.examples.map((example) => ({ ...example })),
     documents: spec.documents.map((doc) => ({ ...doc })),
