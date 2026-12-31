@@ -34,6 +34,10 @@ const RULE = {
     en: "If the request leaves something open, take the most common case and say which in one line, instead of asking questions.",
     fr: "Si la demande laisse un point ouvert, prenez le cas le plus courant et dites-le en une ligne, au lieu de poser des questions.",
   },
+  namedReader: {
+    en: "Speak directly to the person named in the request: words they use, one image from daily life, and examples they may really come across.",
+    fr: "Parlez directement à la personne citée dans la demande : ses mots, une image de la vie courante et des exemples qu'elle peut vraiment rencontrer.",
+  },
   severalIdeas: {
     en: "Give several ideas that are really different, each with enough detail to carry it out.",
     fr: "Donnez plusieurs idées vraiment différentes, chacune avec assez de détails pour la réaliser.",
@@ -104,6 +108,14 @@ const RULE = {
   },
 } satisfies Record<string, Wording>;
 
+/** "Explain to my mother", "explique à un enfant de 8 ans": the answer is for that person. */
+const PEOPLE =
+  "(?:enfants?|ados?|adolescente?s?|élèves?|étudiante?s?|débutante?s?|novices?|clients?|clientes?|patiente?s?|personnes?|adultes?|collègues?|parents?|amie?s?|voisine?s?|seniors?|child|children|kids?|teens?|teenagers?|students?|beginners?|customers?|patients?|persons?|adults?|colleagues?|friends?|neighbou?rs?|(?:\\d+|\\p{L}+)[- ]year[- ]old)";
+const NAMED_READER = new RegExp(
+  `(?<!\\p{L})(?:expliqu\\p{L}*|explain(?:ing)?)(?:(?!\\s(?:comment|pourquoi|how|why)\\s)[^.?!]){0,80}?\\s(?:à|to)\\s(?:(?:m[aeo]n?|mes|my)\\s\\p{L}|(?:une?|des|an?)\\s(?:\\p{L}+\\s)?${PEOPLE}(?!\\p{L}))`,
+  "iu",
+);
+
 const RULES_BY_KIND: Record<TaskKind, Wording[]> = {
   reasoning: [RULE.allGivens, RULE.checkResult],
   analysis: [RULE.upToDate, RULE.concrete, RULE.dependsOn],
@@ -125,7 +137,7 @@ function rulesOf(spec: PromptSpec, kind: TaskKind): Wording[] {
     return [
       RULE.noFalseFact,
       ...(hasFigures(spec.task) ? [RULE.goalMet] : []),
-      RULE.concrete,
+      NAMED_READER.test(spec.task) ? RULE.namedReader : RULE.concrete,
       /(?<!\p{L})(?:id[ée]es?|ideas?)(?!\p{L})/iu.test(spec.task) ? RULE.severalIdeas : RULE.usualCase,
     ];
   }
