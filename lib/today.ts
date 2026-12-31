@@ -4,7 +4,7 @@ import type { Locale } from "./engine/types";
 /**
  * Today's date, where the visitor is. A model only knows the dates of the texts it learned from,
  * and takes one of those years for the current one. The day comes from the server's clock, since a
- * device can be set wrong.
+ * device can be set wrong. Given as a bare line, it ended up in plans as their deadline or start.
  */
 export function todayLine(locale: Locale, zone: unknown): string {
   const date = new Intl.DateTimeFormat(tx(locale, "en-US", "fr-FR"), {
@@ -13,8 +13,8 @@ export function todayLine(locale: Locale, zone: unknown): string {
   }).format(new Date());
   return tx(
     locale,
-    `Today's date: ${date}. Use it only if the task depends on it.`,
-    `Date du jour : ${date}. Ne vous en servez que si la tâche en dépend.`,
+    `For information, today is ${date}. This date is not part of the request: mention it only if the question is about a date or a length of time.`,
+    `Pour information, nous sommes le ${date}. Cette date ne fait pas partie de la demande : n'en parlez que si la question porte sur une date ou une durée.`,
   );
 }
 

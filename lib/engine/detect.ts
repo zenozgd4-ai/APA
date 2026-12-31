@@ -134,6 +134,11 @@ const SIGNALS: Signal[] = [
   // "I can't decide between buying and leasing", "help me find out why customers leave".
   // "Que faire ?" ends a situation to weigh. "Que faire à Lyon ?" asks for ideas.
   ["analysis", 4, /\b(?:que|quoi|lequel|laquelle|lesquel(?:le)?s) (?:faire|choisir|prendre)\s*\?|\bwhat (?:can|should|do) (?:i|we) do\s*\?|\bwhich (?:one )?(?:to|do i) (?:choose|pick)\s*\?/],
+  // "Je la répare ou je la change ?", "Acheter ou louer ?": two things to do, one to pick.
+  ["analysis", 4, /(?:^|[.!?,:]\s*|\best-ce qu(?:e\s+|'))(?:je |j'|on |nous )[^.?!:«"]{2,60}\bou (?:bien |plutot |alors )?(?:je |j'|on |nous )[^.?!]{2,60}\?/],
+  ["analysis", 4, /\best-ce que je (?:prends|choisis|garde|achete|loue|vends|accepte)\b[^.?!]{2,60}\bou\b[^.?!]{2,80}\?/],
+  ["analysis", 4, /(?:^|[.!?]\s*)(?!(?:ou|comment|pourquoi)\b)[a-z]{3,}(?:er|ir|re) ou (?:(?:la |le |les |l')?[a-z]{3,}(?:er|ir|re))\b[^.?!]{0,60}\?/],
+  ["analysis", 4, /\b(?:do|shall) (?:i|we) (?!know\b)\w+[^.?!"]{0,40}\bor (?:do (?:i|we) )?\w+[^.?!"]{0,60}\?|(?:^|[.!?]\s*)(?:rent|buy|lease|repair|fix|keep|stay|sell|build)\b[^.?!]{0,30}\bor (?:rent|buy|lease|repair|fix|keep|leave|go|move|sell|replace)\b[^.?!]{0,60}\?/],
   ["analysis", 4, /\b(?:hesit\w+ entre|torn between|(?:can't|cannot) decide between|deciding between)\b|\b(?:ou|or)\b[^?]*\?[^?]{0,20}\b(?:que (?:me|nous) (?:conseill|recommand)\w+|what (?:do|would) you (?:recommend|suggest|advise))\b/],
   ["analysis", 4, /\b(?:trouver|chercher|comprendre|identifier|find|find out|identify|understand)\s+(?:la |les |the )?(?:root |vraies? |real )?(?:causes?|raisons?|reasons?)\b|\bfind out why\b/],
   ["analysis", 3, /\b(?:une?|an?|l'|the)\s*(?:analy[sz]e|analysis|audit|comparaison|comparison|evaluation|diagnostic|benchmark|comparatif)\b/],
