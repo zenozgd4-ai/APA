@@ -236,8 +236,8 @@ function lightAnswer(spec: PromptSpec): string {
     case "analysis":
       return tx(
         locale,
-        "Give a clear opinion and the steps to follow, in order.",
-        "Donnez un avis clair et les étapes à suivre, dans l'ordre.",
+        "Tell me clearly what I should do, step by step.",
+        "Dites-moi clairement ce que je devrais faire, étape par étape.",
       );
     default:
       return tx(

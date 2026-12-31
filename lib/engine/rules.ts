@@ -119,9 +119,9 @@ const LIGHT = {
     en: "Check that quantities are realistic and that totals add up.",
     fr: "Vérifiez que les quantités sont réalistes et que les totaux sont justes.",
   },
-  whatChanges: {
-    en: "Take into account my situation and what would change the answer.",
-    fr: "Tenez compte de ma situation et de ce qui ferait changer la réponse.",
+  eachCase: {
+    en: "If it depends on my situation, give the answer for each case.",
+    fr: "Si cela dépend de ma situation, donnez la réponse pour chaque cas.",
   },
   sayUnsure: {
     en: "Do not invent anything: if you are not sure of a point, or if a figure or a rule may have changed, say so where it appears.",
@@ -160,7 +160,7 @@ const IDEAS = /(?<!\p{L})(?:id[ée]es?|ideas?)(?!\p{L})/iu;
 
 function lightRulesOf(task: string, kind: TaskKind): Wording[] {
   if (kind === "writing") return [LIGHT.myBlanks, LIGHT.unsaid];
-  if (kind === "analysis") return [LIGHT.whatChanges, LIGHT.sayUnsure, LIGHT.unsaid];
+  if (kind === "analysis") return [LIGHT.eachCase, LIGHT.sayUnsure, LIGHT.unsaid];
   return [
     NAMED_READER.test(task) ? RULE.namedReader : LIGHT.mySituation,
     ...(IDEAS.test(task) ? [RULE.severalIdeas] : []),
