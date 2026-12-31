@@ -67,7 +67,7 @@ export function TryCases({
       setError(
         t.caseIncomplete.replace("{n}", String(incomplete + 1)).replace("{name}", name),
       );
-      document.getElementById(fieldId(name, incomplete))?.focus();
+      document.getElementById(fieldId("lab", name, incomplete))?.focus();
       return;
     }
     const controller = new AbortController();
@@ -137,7 +137,7 @@ export function TryCases({
                       </Button>
                     ) : null}
                   </div>
-                  <FieldInputs spec={spec} index={index} onChange={edit} />
+                  <FieldInputs page="lab" spec={spec} index={index} onChange={edit} />
                   <div className="grid gap-1.5">
                     <Label htmlFor={`expected-${index}`} className="leading-snug">
                       {t.caseExpected}

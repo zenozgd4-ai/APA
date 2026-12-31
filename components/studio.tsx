@@ -107,7 +107,7 @@ export function Studio() {
     const gap = before && !/\s$/.test(before) ? " " : "";
     const end = after && !/^[\s.,;:!?)]/.test(after) ? " " : "";
     writeDraft({ ...spec, task: `${before}${gap}{{${name}}}${end}${after}` });
-    window.setTimeout(() => document.getElementById(fieldId(name))?.focus(), 50);
+    window.setTimeout(() => document.getElementById(fieldId("studio", name))?.focus(), 50);
   }
 
   function applyRepair(repair: Repair) {
@@ -131,7 +131,7 @@ export function Studio() {
     const missing = emptyField(spec, values);
     if (missing) {
       setRunError(t.fieldEmpty.replace("{name}", missing));
-      document.getElementById(fieldId(missing))?.focus();
+      document.getElementById(fieldId("studio", missing))?.focus();
       return;
     }
     setRunning(true);
@@ -237,7 +237,7 @@ export function Studio() {
               className="min-h-32"
             />
             <QuickQuestions spec={spec} onAnswer={(details) => update("details", details)} />
-            <FillFields spec={spec} onChange={writeDraft} />
+            <FillFields page="studio" spec={spec} onChange={writeDraft} />
             <div className="flex flex-wrap gap-2">
               <Button
                 onClick={() => {

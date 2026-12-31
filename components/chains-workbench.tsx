@@ -114,7 +114,7 @@ export function ChainsWorkbench() {
     const missing = emptyField(spec, values);
     if (missing) {
       setError({ stepId: null, text: t.fieldEmpty.replace("{name}", missing) });
-      document.getElementById(fieldId(missing))?.focus();
+      document.getElementById(fieldId("chains", missing))?.focus();
       return;
     }
     const plan = all ? assembled : assembled.slice(first, first + 1);
@@ -192,7 +192,7 @@ export function ChainsWorkbench() {
             placeholder={t.taskPlaceholder}
             className="min-h-24"
           />
-          <FillFields spec={spec} onChange={writeDraft} />
+          <FillFields page="chains" spec={spec} onChange={writeDraft} />
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Button
               variant="start"

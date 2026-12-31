@@ -80,9 +80,15 @@ export function emptyField(spec: PromptSpec, values: TestCase["values"] | undefi
   return fieldNames(spec).find((name) => !valueOf(values, name));
 }
 
-/** The id of the input that holds a value. */
-export function fieldId(name: string, index = 0): string {
-  return `field-value-${index}-${tagOf(name)}`;
+/** The pages with a box for each place. */
+export type FieldPage = "studio" | "chains" | "lab";
+
+/**
+ * The id of the input that holds a value. The page is part of it: a page that was left stays in
+ * the document, hidden, and two boxes with one id would leave one of them without its name.
+ */
+export function fieldId(page: FieldPage, name: string, index = 0): string {
+  return `${page}-value-${index}-${tagOf(name)}`;
 }
 
 /** The first case is also the one the studio uses. */
