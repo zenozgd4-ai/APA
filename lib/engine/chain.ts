@@ -1,4 +1,5 @@
 import { assemblePrompt } from "./assemble";
+import { withAllParts } from "./optimize";
 import { cloneSpec } from "./spec";
 import { tx } from "./text";
 import type { AssembledChainStep, ChainStep, Locale, PromptSpec } from "./types";
@@ -51,9 +52,10 @@ export function defaultChain(locale: Locale): ChainStep[] {
 }
 
 export function assembleChain(
-  spec: PromptSpec,
+  current: PromptSpec,
   steps: ChainStep[],
 ): AssembledChainStep[] {
+  const spec = withAllParts(current);
   return steps.map((step, index) => {
     const stepSpec = cloneSpec(spec);
     stepSpec.techniques = Array.from(new Set([...stepSpec.techniques, "chaining"]));

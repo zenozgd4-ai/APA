@@ -1,6 +1,6 @@
 import { assembleNaive, assemblePrompt } from "./assemble";
 import { scorePrompt } from "./diagnose";
-import { optimizeSpec } from "./optimize";
+import { optimizeSpec, withAllParts } from "./optimize";
 import { cloneSpec } from "./spec";
 import type { Locale, PromptSpec } from "./types";
 
@@ -11,7 +11,8 @@ export type LabVariant = {
   score: number;
 };
 
-export function buildLabVariants(spec: PromptSpec): LabVariant[] {
+export function buildLabVariants(current: PromptSpec): LabVariant[] {
+  const spec = withAllParts(current);
   const naive = assembleNaive(spec.task, spec.locale);
 
   const guided = cloneSpec(spec);

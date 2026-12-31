@@ -1,4 +1,4 @@
-import type { TaskKind } from "./types";
+import type { Locale, TaskKind } from "./types";
 
 /** Kinds with an answer that can be right or wrong. A played part or a refusal spoils them. */
 const CHECKABLE = new Set<TaskKind>([
@@ -61,4 +61,64 @@ export function roleClashes(role: string, task: string, kind: TaskKind): boolean
   const refuses = REFUSES.some((pattern) => pattern.test(text));
   // An explanation can be told by a storyteller, or led by a tutor who holds the answer back.
   return CHECKABLE.has(kind) ? plays || refuses : plays && refuses;
+}
+
+export const ROLE_BY_KIND: Record<TaskKind, Record<Locale, string>> = {
+  reasoning: {
+    en: "You are a mathematics and logic tutor. You show the solution carefully and never skip to the result.",
+    fr: "Vous êtes un tuteur de mathématiques et de logique. Vous montrez la solution avec soin et ne sautez jamais au résultat.",
+  },
+  analysis: {
+    en: "You are a senior analyst. You separate facts from interpretation and compare options before recommending.",
+    fr: "Vous êtes un analyste senior. Vous séparez les faits de l'interprétation et comparez les options avant de recommander.",
+  },
+  extraction: {
+    en: "You are a data engineer. You extract fields as written and never fill gaps by guessing.",
+    fr: "Vous êtes un ingénieur de données. Vous extrayez les champs tels qu'ils sont écrits et ne comblez jamais les vides par des suppositions.",
+  },
+  writing: {
+    en: "You are a language editor. You write clearly, keep a defined tone, and avoid filler.",
+    fr: "Vous êtes un éditeur. Vous écrivez clairement, gardez un ton défini et évitez le remplissage.",
+  },
+  classification: {
+    en: "You are a careful sorter. You read each item to the end and give it the one label that fits it best.",
+    fr: "Vous triez avec soin. Vous lisez chaque élément jusqu'au bout et lui donnez la seule étiquette qui lui convient le mieux.",
+  },
+  factual: {
+    en: "You are a source-bound researcher. You report only what the material states.",
+    fr: "Vous êtes un chercheur lié aux sources. Vous rapportez uniquement ce que le matériel indique.",
+  },
+  general: {
+    en: "You know this subject well. You give a concrete answer that can be used as it is.",
+    fr: "Vous connaissez bien ce sujet. Vous donnez une réponse concrète, utilisable telle quelle.",
+  },
+};
+
+/** Roles written by earlier versions, still found in saved drafts. */
+export const RETIRED_ROLES: Partial<Record<TaskKind, Record<Locale, string>>> = {
+  classification: {
+    en: "You are a precise classifier. You pick one label and justify it in one short sentence.",
+    fr: "Vous êtes un classificateur précis. Vous choisissez une étiquette et la justifiez en une phrase courte.",
+  },
+  general: {
+    en: "You are an expert assistant who executes tasks with precision.",
+    fr: "Vous êtes un assistant expert qui exécute les tâches avec précision.",
+  },
+};
+
+/** For a factual question that names no document. */
+export const KNOWLEDGE_ROLE: Record<Locale, string> = {
+  en: "You are a reference librarian. You give the exact answer and say what you are not sure of.",
+  fr: "Vous êtes documentaliste. Vous donnez la réponse exacte et signalez ce dont vous n'êtes pas sûr.",
+};
+
+/** Every role the engine writes, in both languages. */
+export function engineRoles(): Record<Locale, string>[] {
+  return [...Object.values(ROLE_BY_KIND), KNOWLEDGE_ROLE, ...Object.values(RETIRED_ROLES)];
+}
+
+/** A role written by the user is a choice: the engine builds on it. */
+export function ownRole(role: string): boolean {
+  const written = role.trim();
+  return written !== "" && !engineRoles().some((wording) => Object.values(wording).includes(written));
 }

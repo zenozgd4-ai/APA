@@ -1,4 +1,5 @@
-import { engineRoles, translateCriterion } from "./optimize";
+import { translateCriterion } from "./optimize";
+import { engineRoles } from "./role";
 import { SAMPLE_TASKS, localizeSampleSpec } from "./samples";
 import { translateFields } from "./request";
 import { defaultJsonSchema } from "./spec";

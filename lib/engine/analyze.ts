@@ -1,4 +1,6 @@
-import { detectTaskKind, namesSource } from "./detect";
+import { asksForCode, detectTaskKind, namesSource, reworksText } from "./detect";
+import { askedForm, askedLimits } from "./request";
+import { ownRole } from "./role";
 import { hasPassage } from "./sources";
 import { TECHNIQUES } from "./techniques";
 import type { Locale, PromptSpec, TaskKind, TechniqueId } from "./types";
@@ -29,12 +31,41 @@ function attachedSources(spec: PromptSpec): boolean {
   );
 }
 
+/** The light prompt was only measured on short requests. */
+const SHORT_REQUEST = 60;
+const OPEN_KINDS: TaskKind[] = ["general", "analysis", "writing"];
+
+/**
+ * A short, open request with nothing attached and no set form. A model asked directly already
+ * answers these well: a role, headings and strict rules made its answers narrower. Two or three
+ * sentences after the request do better.
+ */
+export function plainRequest(spec: PromptSpec): boolean {
+  const task = spec.task.trim();
+  const kind = detectTaskKind(task);
+  return (
+    task !== "" &&
+    OPEN_KINDS.includes(kind) &&
+    task.split(/\s+/).length <= SHORT_REQUEST &&
+    !namesSource(task) &&
+    !spec.documents.some((doc) => doc.body.trim()) &&
+    !ownRole(spec.role) &&
+    !spec.techniques.some((id) => id === "tot" || id === "selfConsistency") &&
+    !asksForCode(task) &&
+    !reworksText(task) &&
+    askedForm(task) === null &&
+    askedLimits(task, kind).length === 0 &&
+    !spec.examples.some((example) => example.input.trim() && example.output.trim())
+  );
+}
+
 /**
  * Several paths and repeated attempts are never advised on their own: they made answers about
  * twice as long, and no better. Chaining tells the model to do one step only, so it belongs to the
  * Chains page, which adds it to each step. All three stay available by hand.
  */
-export function recommendTechniques(spec: PromptSpec): TechniqueId[] {
+export function recommendTechniques(spec: PromptSpec, light = true): TechniqueId[] {
+  if (light && plainRequest(spec)) return ["constraints", "structured"];
   const kind = detectTaskKind(spec.task);
   const recommended = new Set<TechniqueId>([
     "role",

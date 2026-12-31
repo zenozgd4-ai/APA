@@ -1,5 +1,6 @@
 import { asksForCode, detectTaskKind, namesSource } from "./detect";
 import { askedForm, askedLanguage, askedLimits, hasFigures } from "./request";
+import { isLight } from "./rules";
 import { onlyLinks } from "./sources";
 import { tx } from "./text";
 import type { PartId } from "./accents";
@@ -26,6 +27,7 @@ export function assemblePrompt(spec: PromptSpec, lastStep = false): string {
 }
 
 export function assembleSections(spec: PromptSpec, lastStep = false): PromptSection[] {
+  if (isLight(spec)) return lightSections(spec);
   const locale = spec.locale;
   const blocks: PromptSection[] = [];
   const add = (id: string, parts: PartId[], text: string) => {
@@ -206,6 +208,44 @@ export function assembleSections(spec: PromptSpec, lastStep = false): PromptSect
   }
 
   return blocks;
+}
+
+/** The request as it was written, then what helps, in a few plain sentences without headings. */
+function lightSections(spec: PromptSpec): PromptSection[] {
+  const rules = spec.constraints.map((rule) => rule.trim()).filter(Boolean);
+  const sections: PromptSection[] = [{ id: "task", parts: ["task"], text: spec.task.trim() }];
+  if (spec.techniques.includes("structured")) {
+    const text = spec.outputFormat === "markdown" ? lightAnswer(spec) : shapeInstructions(spec);
+    sections.push({ id: "structured", parts: ["structured"], text });
+  }
+  if (spec.techniques.includes("constraints")) {
+    sections.push({ id: "constraints", parts: ["constraints"], text: rules.join("\n") });
+  }
+  return sections;
+}
+
+function lightAnswer(spec: PromptSpec): string {
+  const { locale } = spec;
+  switch (detectTaskKind(spec.task)) {
+    case "writing":
+      return tx(
+        locale,
+        "Start with a version that is ready to send. Then add, separately, a variant in another tone and the few tips that really help.",
+        "Commencez par une version prête à envoyer. Ajoutez ensuite, à part, une variante d'un autre ton et les quelques conseils vraiment utiles.",
+      );
+    case "analysis":
+      return tx(
+        locale,
+        "Give a clear opinion and the steps to follow, in order.",
+        "Donnez un avis clair et les étapes à suivre, dans l'ordre.",
+      );
+    default:
+      return tx(
+        locale,
+        "Give a complete, concrete answer that can be used as it is.",
+        "Donnez une réponse complète et concrète, utilisable telle quelle.",
+      );
+  }
 }
 
 function notesOnly(locale: Locale): string {

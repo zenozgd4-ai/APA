@@ -1,3 +1,4 @@
+import { plainRequest } from "./analyze";
 import { asksForCode, asksToTranslate, detectTaskKind, reworksText } from "./detect";
 import { askedForm, hasFigures } from "./request";
 import { RETIRED_RULES, defaultConstraints } from "./techniques";
@@ -108,6 +109,35 @@ const RULE = {
   },
 } satisfies Record<string, Wording>;
 
+/** For a short request sent almost as it is: written as the person who asks would say it. */
+const LIGHT = {
+  mySituation: {
+    en: "Fit the answer to my situation, and leave out advice that does not work or carries a risk.",
+    fr: "Adaptez la réponse à ma situation, et écartez les conseils qui ne marchent pas ou présentent un risque.",
+  },
+  realFigures: {
+    en: "Check that quantities are realistic and that totals add up.",
+    fr: "Vérifiez que les quantités sont réalistes et que les totaux sont justes.",
+  },
+  whatChanges: {
+    en: "Take into account my situation and what would change the answer.",
+    fr: "Tenez compte de ma situation et de ce qui ferait changer la réponse.",
+  },
+  sayUnsure: {
+    en: "Do not invent anything: if you are not sure of a point, or if a figure or a rule may have changed, say so where it appears.",
+    fr: "N'inventez rien : si vous n'êtes pas sûr d'un point, ou si un chiffre ou une règle a pu changer, dites-le à cet endroit.",
+  },
+  myBlanks: {
+    en: "Invent nothing about my situation: leave in square brackets what is missing or uncertain.",
+    fr: "N'inventez rien sur ma situation : laissez entre crochets ce qui manque ou reste incertain.",
+  },
+  // Without it, these sentences came back as headings in the answer.
+  unsaid: {
+    en: "Follow these instructions without mentioning them.",
+    fr: "Suivez ces consignes sans en parler.",
+  },
+} satisfies Record<string, Wording>;
+
 /** "Explain to my mother", "explique à un enfant de 8 ans": the answer is for that person. */
 const PEOPLE =
   "(?:enfants?|ados?|adolescente?s?|élèves?|étudiante?s?|débutante?s?|novices?|clients?|clientes?|patiente?s?|personnes?|adultes?|collègues?|parents?|amie?s?|voisine?s?|seniors?|child|children|kids?|teens?|teenagers?|students?|beginners?|customers?|patients?|persons?|adults?|colleagues?|friends?|neighbou?rs?|(?:\\d+|\\p{L}+)[- ]year[- ]old)";
@@ -126,6 +156,20 @@ const RULES_BY_KIND: Record<TaskKind, Wording[]> = {
   general: [RULE.noFalseFact, RULE.concrete, RULE.usualCase],
 };
 
+const IDEAS = /(?<!\p{L})(?:id[ée]es?|ideas?)(?!\p{L})/iu;
+
+function lightRulesOf(task: string, kind: TaskKind): Wording[] {
+  if (kind === "writing") return [LIGHT.myBlanks, LIGHT.unsaid];
+  if (kind === "analysis") return [LIGHT.whatChanges, LIGHT.sayUnsure, LIGHT.unsaid];
+  return [
+    NAMED_READER.test(task) ? RULE.namedReader : LIGHT.mySituation,
+    ...(IDEAS.test(task) ? [RULE.severalIdeas] : []),
+    ...(hasFigures(task) ? [LIGHT.realFigures] : []),
+    LIGHT.sayUnsure,
+    LIGHT.unsaid,
+  ];
+}
+
 function rulesOf(spec: PromptSpec, kind: TaskKind): Wording[] {
   if (kind === "writing" && reworksText(spec.task)) {
     return [asksToTranslate(spec.task) ? RULE.otherLanguage : RULE.faithful, RULE.natural];
@@ -138,15 +182,18 @@ function rulesOf(spec: PromptSpec, kind: TaskKind): Wording[] {
       RULE.noFalseFact,
       ...(hasFigures(spec.task) ? [RULE.goalMet] : []),
       NAMED_READER.test(spec.task) ? RULE.namedReader : RULE.concrete,
-      /(?<!\p{L})(?:id[ée]es?|ideas?)(?!\p{L})/iu.test(spec.task) ? RULE.severalIdeas : RULE.usualCase,
+      IDEAS.test(spec.task) ? RULE.severalIdeas : RULE.usualCase,
     ];
   }
   return RULES_BY_KIND[kind];
 }
 
 /** The rules that help this task. The others only lengthen the prompt, or work against it. */
-export function rulesFor(spec: PromptSpec): string[] {
+export function rulesFor(spec: PromptSpec, light = true): string[] {
   const kind = detectTaskKind(spec.task);
+  if (light && plainRequest(spec)) {
+    return lightRulesOf(spec.task, kind).map((rule) => rule[spec.locale]);
+  }
   const rules = rulesOf(spec, kind);
   const withText =
     ["factual", "analysis", "general"].includes(kind) &&
@@ -161,5 +208,16 @@ export function engineRules(): Wording[] {
     ...en.map((rule, index) => ({ en: rule, fr: fr[index] })),
     RETIRED_RULES,
     ...Object.values(RULE),
+    ...Object.values(LIGHT),
   ];
+}
+
+/** Was this prompt optimized as a short request, and left without any other part since? */
+export function isLight(spec: PromptSpec): boolean {
+  const own = Object.values(LIGHT).flatMap((rule: Wording) => Object.values(rule));
+  return (
+    spec.techniques.every((id) => id === "constraints" || id === "structured") &&
+    spec.constraints.some((rule) => own.includes(rule.trim())) &&
+    plainRequest(spec)
+  );
 }
