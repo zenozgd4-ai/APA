@@ -1,6 +1,6 @@
 import { asksForCode, detectTaskKind, namesSource } from "./detect";
 import { markPlaces } from "./fields";
-import { jobBrief, readsOneText } from "./jobs";
+import { jobBrief, jobOf, readsOneText } from "./jobs";
 import { detailsText, detailsTitle } from "./questions";
 import { askedForm, askedLanguage, askedLimits, hasFigures } from "./request";
 import { isLight, rulesAboutPerson, rulesForKnownCase, writtenRules } from "./rules";
@@ -266,6 +266,14 @@ function lightSections(spec: PromptSpec): PromptSection[] {
 
 /** Someone who said what they want needs that text, not a choice of texts. */
 function answerForKnownCase({ task, locale }: PromptSpec): string {
+  // Told to be "ready to send", a business proposal came back as a short email.
+  if (jobOf(task)) {
+    return tx(
+      locale,
+      "Give the whole text, complete and ready to use.",
+      "Donnez le texte entier, complet et prêt à l'emploi.",
+    );
+  }
   if (detectTaskKind(task) !== "writing") return "";
   return tx(locale, "Give a version that is ready to send.", "Donnez une version prête à envoyer.");
 }
