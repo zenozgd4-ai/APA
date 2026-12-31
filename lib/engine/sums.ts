@@ -1,18 +1,8 @@
 import type { Locale } from "./types";
+import { amountOf, NUMBER, showAmount, type WrongSum } from "./amounts";
 import { tx } from "./text";
+import { wrongTotals } from "./totals";
 
-/** A sum written out in an answer, "1000 + 1500 = 2300", whose total is not the right one. */
-export type WrongSum = {
-  sum: string;
-  right: string;
-  written: string;
-  gap: string;
-  /** The amounts make more than the total that was written. */
-  over: boolean;
-};
-
-const MONEY = "(?:€|\\$|£|%|eur(?:os?)?|usd|dollars?|dirhams?|dhs?|mad)";
-const NUMBER = `(?:[€$£]\\s?)?\\d(?:[\\d.,]|[ \\u00a0\\u202f](?=\\d{3}(?!\\d))){0,20}(?:\\s?${MONEY}(?!\\p{L}))?`;
 /** The total, right after the "=" sign. */
 const TOTAL = new RegExp(`^\\s*(${NUMBER})`, "iu");
 /** The last amount before that sign, with the few words in brackets that name it. */
@@ -28,6 +18,14 @@ const MAX_SHOWN = 5;
  * as 8,000. An addition is checked here, not by asking the model again.
  */
 export function wrongSums(text: string, locale: Locale): WrongSum[] {
+  const all = [...writtenSums(text, locale), ...wrongTotals(text, locale)];
+  // The same amounts, once in a list and once written out: one line is enough.
+  const once = new Map(all.map((sum) => [`${sum.right}=${sum.written}`, sum] as const).reverse());
+  return [...once.values()].reverse().slice(0, MAX_SHOWN);
+}
+
+/** "1000 + 1500 = 2300", written out in a line. */
+function writtenSums(text: string, locale: Locale): WrongSum[] {
   const found = new Map<string, WrongSum>();
   for (const line of text.replace(/\*\*|__|`|\\/g, "").split("\n")) {
     for (let at = line.indexOf("="); at !== -1; at = line.indexOf("=", at + 1)) {
@@ -78,9 +76,9 @@ function wrongSumAt(line: string, equals: number, locale: Locale): WrongSum | nu
   if (!Number.isFinite(right)) return null;
   return {
     sum: line.slice(start, equals).trim().replace(/\s+/g, " "),
-    right: show(right, locale),
-    written: show(amountOf(total[1]), locale),
-    gap: show(Math.abs(right - amountOf(total[1])), locale),
+    right: showAmount(right, locale),
+    written: showAmount(amountOf(total[1]), locale),
+    gap: showAmount(Math.abs(right - amountOf(total[1])), locale),
     over: right > amountOf(total[1]),
   };
 }
@@ -110,25 +108,4 @@ export function correctionPrompt(prompt: string, answer: string, sums: WrongSum[
     `${prompt}\n\n## Answer to correct\n<answer>\n${answer.trim()}\n</answer>\n\nThis answer holds wrong sums:\n${list}\n\nGive the whole answer again with right sums, and the same amounts everywhere. Change nothing else, and say nothing about the correction.`,
     `${prompt}\n\n## Réponse à corriger\n<reponse>\n${answer.trim()}\n</reponse>\n\nCette réponse contient des additions fausses :\n${list}\n\nRedonnez toute la réponse avec des additions justes, et les mêmes montants partout. Ne changez rien d'autre, et ne parlez pas de la correction.`,
   );
-}
-
-/** "1 200", "1,200", "1.200", and "12,50": three digits after a mark make thousands. */
-function amountOf(text: string, decimalMark = false): number {
-  const digits = text.replace(/[^\d.,]/g, "").replace(/[.,]+$/, "");
-  const mark = Math.max(digits.lastIndexOf("."), digits.lastIndexOf(","));
-  if (mark === -1) return Number(digits);
-  const both = digits.includes(".") && digits.includes(",");
-  const tail = digits.length - mark - 1;
-  const repeated = digits.indexOf(digits[mark]) !== mark;
-  const decimal =
-    !repeated && (both || tail !== 3 || decimalMark || /^0[.,]/.test(digits));
-  const whole = decimal ? digits.slice(0, mark) : digits;
-  const plain = whole.replace(/[.,]/g, "");
-  return Number(decimal ? `${plain}.${digits.slice(mark + 1)}` : plain);
-}
-
-function show(value: number, locale: Locale): string {
-  return new Intl.NumberFormat(locale === "fr" ? "fr-FR" : "en-US", {
-    maximumFractionDigits: 2,
-  }).format(value);
 }

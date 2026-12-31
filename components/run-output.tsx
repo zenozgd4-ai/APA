@@ -3,7 +3,8 @@
 import { lazy, Suspense, useMemo } from "react";
 import { useLocale } from "@/components/providers";
 import { Button } from "@/components/ui/button";
-import { wrongSums, type WrongSum } from "@/lib/engine/sums";
+import type { WrongSum } from "@/lib/engine/amounts";
+import { wrongSums } from "@/lib/engine/sums";
 import type { RunResult } from "@/lib/engine/types";
 
 function PlainAnswer({ text }: { text: string }) {

@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { PartId } from "@/lib/engine/accents";
+import type { WrongSum } from "@/lib/engine/amounts";
 import { assemblePrompt, assembleSections } from "@/lib/engine/assemble";
 import { kindLabel, recommendTechniques } from "@/lib/engine/analyze";
 import { partStates, scorePrompt } from "@/lib/engine/diagnose";
@@ -42,7 +43,7 @@ import { withTask } from "@/lib/engine/questions";
 import { rulesFor } from "@/lib/engine/rules";
 import { SAMPLE_TASKS } from "@/lib/engine/samples";
 import { createId, toggleTechnique } from "@/lib/engine/spec";
-import { correctionPrompt, type WrongSum } from "@/lib/engine/sums";
+import { correctionPrompt } from "@/lib/engine/sums";
 import type { PromptSpec, Repair, RunResult } from "@/lib/engine/types";
 import {
   getDraftSnapshot,

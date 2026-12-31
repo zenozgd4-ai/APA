@@ -19,6 +19,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import type { WrongSum } from "@/lib/engine/amounts";
 import { assembleChain, defaultChain, fillPreviousOutput } from "@/lib/engine/chain";
 import {
   emptyField,
@@ -29,7 +30,7 @@ import {
 } from "@/lib/engine/fields";
 import { withTask } from "@/lib/engine/questions";
 import { createId } from "@/lib/engine/spec";
-import { correctionPrompt, type WrongSum } from "@/lib/engine/sums";
+import { correctionPrompt } from "@/lib/engine/sums";
 import type { ChainStep, RunResult } from "@/lib/engine/types";
 import {
   getChainSnapshot,
