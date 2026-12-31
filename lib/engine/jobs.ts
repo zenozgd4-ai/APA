@@ -138,17 +138,17 @@ Si le but paraît hors de portée, dites-le et donnez-en un réaliste.`,
   document: {
     en: `The document is ready to send:
 1. it opens with what the reader wants to know or has to decide;
-2. every fact, price, date, and condition given is in it, with its exact meaning; if something is left out of the offer or the rules, it says so;
-3. it answers what worries this reader with what is really planned;
+2. every fact, price, date, and condition this reader needs is in it, with its exact meaning; if something is left out of the offer or the rules, it says so;
+3. what was only told to give you the background (internal figures, reasons, worries) guides you and is not copied: a worry gets an answer, not a heading;
 4. each point is explained enough for the reader to act without asking again;
-5. it ends with the next step.
+5. it ends with the next step, if there is one.
 Put any missing information in square brackets. Invent no promise, no deadline, and no figure.`,
     fr: `Le document est prêt à envoyer :
 1. il s'ouvre sur ce que le lecteur veut savoir ou doit décider ;
-2. chaque fait, prix, date et condition donnés s'y trouvent, avec leur sens exact ; si quelque chose est exclu de l'offre ou des règles, il le dit ;
-3. il répond à ce qui inquiète ce lecteur par ce qui est vraiment prévu ;
+2. chaque fait, prix, date et condition dont ce lecteur a besoin s'y trouve, avec son sens exact ; si quelque chose est exclu de l'offre ou des règles, il le dit ;
+3. ce qui a seulement été dit pour vous éclairer (chiffres internes, raisons, inquiétudes) vous guide et n'est pas recopié : une inquiétude reçoit une réponse, pas un titre ;
 4. chaque point est assez expliqué pour que le lecteur agisse sans rien redemander ;
-5. il finit par la prochaine étape.
+5. il finit par la prochaine étape, s'il y en a une.
 Mettez entre crochets toute information qui manque. N'inventez ni promesse, ni délai, ni chiffre.`,
   },
   content: {
