@@ -36,6 +36,8 @@ const BETWEEN_LIMITS = new RegExp(
 /** In a problem or a question, only a sentence like this one is about the answer. */
 const ABOUT_THE_ANSWER = /^(?:répond|donne|arrondi|écri|présent|answer|reply|give|round|write|show)/i;
 const GIVES_FACTS: TaskKind[] = ["reasoning", "factual", "extraction"];
+/** "My bill went up without any change": the situation, not a limit. "My text must…" sets one. */
+const SITUATION = /^(?:mon|ma|mes|notre|nos|my|our|on (?:me|nous|m'))\s(?!.*(?<!\p{L})(?:doi(?:t|vent)|devra(?:it)?|must|should|has to|have to|needs? to)(?!\p{L}))/iu;
 
 const NUMBER_WORDS =
   "deux|trois|quatre|cinq|six|sept|huit|neuf|dix|douze|quinze|vingt|two|three|four|five|seven|eight|nine|ten|twelve|fifteen|twenty";
@@ -81,6 +83,7 @@ export function askedLimits(task: string, kind: TaskKind): string[] {
     .map((sentence) => sentence.trim())
     .filter((sentence) => farAway || LIMIT.test(sentence) || COUNT.test(sentence))
     .filter((sentence) => !sentence.endsWith("?"))
+    .filter((sentence) => farAway || !SITUATION.test(sentence))
     .filter((sentence) => !GIVES_FACTS.includes(kind) || ABOUT_THE_ANSWER.test(sentence))
     .flatMap((sentence) => outsideQuotes(sentence, (text) => text.split(BETWEEN_LIMITS)))
     .map((limit) => limit.trim().replace(/[\s.;:,]+$/, ""))
