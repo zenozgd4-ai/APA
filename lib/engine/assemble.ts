@@ -169,13 +169,13 @@ export function assembleSections(spec: PromptSpec, lastStep = false): PromptSect
         lastStep
           ? tx(
               locale,
-              "This is the last step of a chain. Give only its result, ready to use. The notes from earlier steps are there to help you write it: do not repeat them.",
-              "Ceci est la dernière étape d'une chaîne. Donnez seulement son résultat, prêt à utiliser. Les notes des étapes précédentes vous aident à l'écrire : ne les recopiez pas.",
+              "This is the last step of a chain. Give only its result, ready to use. The notes from earlier steps are there to help you write it: do not repeat them. Give what the original task asks for, even if the notes advise something else: mention that other way in two sentences at most.",
+              "Ceci est la dernière étape d'une chaîne. Donnez seulement son résultat, prêt à utiliser. Les notes des étapes précédentes vous aident à l'écrire : ne les recopiez pas. Donnez ce que la tâche d'origine demande, même si les notes conseillent autre chose : signalez alors cette autre voie en deux phrases au plus.",
             )
           : tx(
               locale,
-              "This task is one step in a chain. Complete only this step, and return an output that can feed the next step without extra commentary.",
-              "Cette tâche est une étape d'une chaîne. Terminez uniquement cette étape et renvoyez une sortie utilisable par l'étape suivante, sans commentaire superflu.",
+              "This task is one step in a chain. Complete only this step, and return an output that can feed the next step without extra commentary. Keep the goal of the original task: if something stands in its way, say how to get past it, and do not swap it for another goal.",
+              "Cette tâche est une étape d'une chaîne. Terminez uniquement cette étape et renvoyez une sortie utilisable par l'étape suivante, sans commentaire superflu. Gardez le but de la tâche d'origine : si un obstacle le gêne, dites comment le lever, sans le remplacer par un autre but.",
             ),
       ),
     );
