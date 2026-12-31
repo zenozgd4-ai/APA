@@ -99,6 +99,14 @@ const QUESTION = {
     },
     label: { en: "Who it is for, and what they know", fr: "Pour qui, et ce qui est déjà connu" },
   },
+  tool: {
+    id: "tool",
+    ask: {
+      en: "With which device, tool, or software?",
+      fr: "Avec quel appareil, quel outil ou quel logiciel ?",
+    },
+    label: { en: "Device, tool, or software", fr: "Appareil, outil ou logiciel" },
+  },
   purpose: {
     id: "purpose",
     ask: { en: "What will it be used for?", fr: "À quoi cela va-t-il servir ?" },
@@ -140,6 +148,8 @@ const PICKS =
   /(?<!\p{L})(?:quel(?:le)?s?\s[^.?!]{0,60}(?:acheter|choisir|prendre)|(?:which|what)\s[^.?!]{0,60}(?:buy|get|choose|pick))(?!\p{L})/iu;
 const EXPLAINS =
   /(?<!\p{L})(?:expliqu\p{L}*|explain(?:ing)?|c'est quoi|comment (?:fonctionne|marche)\p{L}*|how do(?:es)?\s[^.?!]{1,60}\swork)(?!\p{L})/iu;
+/** "Explique comment faire", unlike "comment ça marche". */
+const SHOWS_HOW = /(?<!\p{L})(?:comment (?:\p{L}+er|\p{L}+ir|\p{L}+re)|how to)(?!\p{L})/iu;
 const IDEAS = /(?<!\p{L})(?:id[ée]es?|ideas?)(?!\p{L})/iu;
 const NAMES = /(?<!\p{L})(?:noms?|titres?|slogans?|names?|titles?)(?!\p{L})/iu;
 /** Texts sent to someone the person knows, with facts only the person has. */
@@ -180,7 +190,12 @@ export function questionsFor(task: string): Question[] {
       ? [QUESTION.situation, QUESTION.tried, QUESTION.matters]
       : [QUESTION.situation, QUESTION.matters];
   }
-  if (EXPLAINS.test(text)) return [QUESTION.learner, QUESTION.purpose];
+  if (EXPLAINS.test(text)) {
+    // Not told which phone it was, a model explained the wrong one.
+    return SHOWS_HOW.test(text)
+      ? [QUESTION.learner, QUESTION.tool]
+      : [QUESTION.learner, QUESTION.purpose];
+  }
   if (IDEAS.test(text)) {
     return NAMES.test(text)
       ? [QUESTION.tastes, QUESTION.avoid]
