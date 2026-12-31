@@ -1,4 +1,5 @@
 import { assemblePrompt } from "./assemble";
+import { namesSource } from "./detect";
 import { cloneSpec } from "./spec";
 import { tx } from "./text";
 import type { AssembledChainStep, ChainStep, Locale, PromptSpec } from "./types";
@@ -12,7 +13,7 @@ export function defaultChain(locale: Locale): ChainStep[] {
         id: "step-extract",
         title: "Extraire",
         instruction:
-          "Extrayez les faits, les contraintes et les questions ouvertes du matériel source. N'analysez pas encore.",
+          "Relevez les faits, les contraintes et les questions ouvertes dans la tâche ci-dessus, et dans les sources s'il y en a. N'analysez pas encore.",
       },
       {
         id: "step-analyze",
@@ -33,7 +34,7 @@ export function defaultChain(locale: Locale): ChainStep[] {
       id: "step-extract",
       title: "Extract",
       instruction:
-        "Extract the facts, constraints, and open questions from the source material. Do not analyze yet.",
+        "List the facts, constraints, and open questions found in the task above, and in the sources if there are any. Do not analyze yet.",
     },
     {
       id: "step-analyze",
@@ -59,11 +60,7 @@ export function assembleChain(
     stepSpec.techniques = Array.from(new Set([...stepSpec.techniques, "chaining"]));
     const previous =
       index === 0
-        ? tx(
-            spec.locale,
-            "This is the first step. Use the original task and sources.",
-            "Ceci est la première étape. Utilisez la tâche et les sources d'origine.",
-          )
+        ? firstStepNote(spec)
         : tx(
             spec.locale,
             `Here is the output of the previous step, to work from:\n<previous_step>\n${PREVIOUS_OUTPUT}\n</previous_step>`,
@@ -89,6 +86,25 @@ export function assembleChain(
       prompt: assemblePrompt(stepSpec, index === steps.length - 1),
     };
   });
+}
+
+/**
+ * Sent to look for "sources" when none was given, models asked for a document in place of working,
+ * and every later step then repeated that something was missing.
+ */
+function firstStepNote(spec: PromptSpec): string {
+  if (spec.documents.some((doc) => doc.body.trim()) || namesSource(spec.task)) {
+    return tx(
+      spec.locale,
+      "This is the first step. Use the original task and sources.",
+      "Ceci est la première étape. Utilisez la tâche et les sources d'origine.",
+    );
+  }
+  return tx(
+    spec.locale,
+    "This is the first step. Everything you have is in this message: do not ask for another document.",
+    "Ceci est la première étape. Tout ce que vous avez est dans ce message : ne réclamez pas d'autre document.",
+  );
 }
 
 export function fillPreviousOutput(prompt: string, output: string): string {
