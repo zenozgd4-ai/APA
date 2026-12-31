@@ -1,7 +1,7 @@
 import { asksForCode, detectTaskKind, namesSource } from "./detect";
 import { detailsText, detailsTitle } from "./questions";
 import { askedForm, askedLanguage, askedLimits, hasFigures } from "./request";
-import { isLight, knownCase } from "./rules";
+import { isLight, rulesForKnownCase } from "./rules";
 import { onlyLinks } from "./sources";
 import { tx } from "./text";
 import type { PartId } from "./accents";
@@ -217,16 +217,22 @@ export function assembleSections(spec: PromptSpec, lastStep = false): PromptSect
 /** The request as it was written, then what helps, in a few plain sentences without headings. */
 function lightSections(spec: PromptSpec): PromptSection[] {
   const details = detailsText(spec);
-  const written = spec.constraints.map((rule) => rule.trim()).filter(Boolean);
-  const rules = details ? knownCase(written) : written;
+  const rules = details
+    ? rulesForKnownCase(spec)
+    : spec.constraints.map((rule) => rule.trim()).filter(Boolean);
   const sections: PromptSection[] = [{ id: "task", parts: ["task"], text: spec.task.trim() }];
   if (details) {
     const title = `${detailsTitle(spec.locale)}${tx(spec.locale, ":", " :")}`;
     sections.push({ id: "details", parts: ["task"], text: `${title}\n${details}` });
   }
   if (spec.techniques.includes("structured")) {
-    const text = spec.outputFormat === "markdown" ? lightAnswer(spec) : shapeInstructions(spec);
-    sections.push({ id: "structured", parts: ["structured"], text });
+    const text =
+      spec.outputFormat !== "markdown"
+        ? shapeInstructions(spec)
+        : details
+          ? answerForKnownCase(spec)
+          : lightAnswer(spec);
+    if (text) sections.push({ id: "structured", parts: ["structured"], text });
   }
   if (spec.techniques.includes("constraints")) {
     sections.push({ id: "constraints", parts: ["constraints"], text: rules.join("\n") });
@@ -234,14 +240,16 @@ function lightSections(spec: PromptSpec): PromptSection[] {
   return sections;
 }
 
+/** Someone who said what they want needs that text, not a choice of texts. */
+function answerForKnownCase({ task, locale }: PromptSpec): string {
+  if (detectTaskKind(task) !== "writing") return "";
+  return tx(locale, "Give a version that is ready to send.", "Donnez une version prête à envoyer.");
+}
+
 function lightAnswer(spec: PromptSpec): string {
   const { locale } = spec;
   switch (detectTaskKind(spec.task)) {
     case "writing":
-      // Someone who said what they want needs that text, not a choice of texts.
-      if (detailsText(spec)) {
-        return tx(locale, "Give a version that is ready to send.", "Donnez une version prête à envoyer.");
-      }
       return tx(
         locale,
         "Start with a version that is ready to send. Then add, separately, a variant in another tone and the few tips that really help.",

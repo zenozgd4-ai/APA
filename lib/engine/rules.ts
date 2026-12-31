@@ -131,6 +131,10 @@ const LIGHT = {
     en: "Invent nothing about my situation: leave in square brackets what is missing or uncertain.",
     fr: "N'inventez rien sur ma situation : laissez entre crochets ce qui manque ou reste incertain.",
   },
+  nothingElse: {
+    en: "Do not invent anything else about my situation.",
+    fr: "N'inventez rien d'autre sur ma situation.",
+  },
   // Without it, these sentences came back as headings in the answer.
   unsaid: {
     en: "Follow these instructions without mentioning them.",
@@ -201,10 +205,14 @@ export function rulesFor(spec: PromptSpec, light = true): string[] {
   return (withText ? [RULE.stayWithText, ...rules] : rules).map((rule) => rule[spec.locale]);
 }
 
-/** Once the person has described their case, an answer for every other case is only longer. */
-export function knownCase(rules: string[]): string[] {
-  const { en, fr } = LIGHT.eachCase;
-  return rules.filter((rule) => rule !== en && rule !== fr);
+/**
+ * Once the person has described their case, one rule is enough: the others made the answers
+ * stiffer, with blanks to fill in, and judged worse. The visitor's own rules stay.
+ */
+export function rulesForKnownCase(spec: PromptSpec): string[] {
+  const ours = engineRules().flatMap((rule) => [rule.en, rule.fr]);
+  const own = spec.constraints.map((rule) => rule.trim()).filter((rule) => rule && !ours.includes(rule));
+  return [...own, LIGHT.nothingElse[spec.locale]];
 }
 
 /** Every rule the engine writes, in both languages. */
