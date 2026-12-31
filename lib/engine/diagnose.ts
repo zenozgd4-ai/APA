@@ -2,6 +2,7 @@ import type { PartId } from "./accents";
 import { detectTaskKind, recommendTechniques } from "./analyze";
 import { fittingFormat, fittingSchema, ownTask, suggestedRole } from "./optimize";
 import { roleClashes } from "./role";
+import { detailLines, questionField, questionsFor } from "./questions";
 import { hasPassage, namesPage, onlyLinks, PROMPT_LIMIT } from "./sources";
 import { createId } from "./spec";
 import { rulesFor } from "./rules";
@@ -204,6 +205,7 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
     }),
   );
   if (stated) {
+    const asked = questionsFor(task);
     const lower = task.toLowerCase().split(/[^\p{L}]+/u);
     inspect(
       {
@@ -235,18 +237,27 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
         gauge: "clarity",
         label: say("The task gives details", "La tâche donne des détails"),
         // A question with one answer is complete as it is.
-        passed: kind === "factual" || words.length >= 12 || /\d/.test(task),
+        passed:
+          kind === "factual" ||
+          words.length >= 12 ||
+          /\d/.test(task) ||
+          detailLines(spec).length > 0,
         weight: 25,
         repair: "detail",
       },
       () => ({
         title: say("Add details to the task", "Préciser la tâche"),
         hint: say(
-          "Say who it is for, the scope, and what the answer must contain.",
-          "Dites pour qui, sur quel périmètre, et ce que la réponse doit contenir.",
+          asked.length > 0
+            ? "Answer the short questions under the task: the answer will suit your case."
+            : "Say who it is for, the scope, and what the answer must contain.",
+          asked.length > 0
+            ? "Répondez aux petites questions sous la tâche : la réponse sera faite pour votre cas."
+            : "Dites pour qui, sur quel périmètre, et ce que la réponse doit contenir.",
         ),
-        action: say("Edit the task", "Modifier la tâche"),
-        focus: "task",
+        action:
+          asked.length > 0 ? say("Answer", "Répondre") : say("Edit the task", "Modifier la tâche"),
+        focus: asked.length > 0 ? questionField(asked[0].id) : "task",
       }),
     );
   }

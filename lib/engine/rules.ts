@@ -201,6 +201,12 @@ export function rulesFor(spec: PromptSpec, light = true): string[] {
   return (withText ? [RULE.stayWithText, ...rules] : rules).map((rule) => rule[spec.locale]);
 }
 
+/** Once the person has described their case, an answer for every other case is only longer. */
+export function knownCase(rules: string[]): string[] {
+  const { en, fr } = LIGHT.eachCase;
+  return rules.filter((rule) => rule !== en && rule !== fr);
+}
+
 /** Every rule the engine writes, in both languages. */
 export function engineRules(): Wording[] {
   const [en, fr] = [defaultConstraints("en"), defaultConstraints("fr")];

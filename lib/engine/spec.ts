@@ -59,6 +59,7 @@ export function toggleTechnique(
 export function cloneSpec(spec: PromptSpec): PromptSpec {
   return {
     ...spec,
+    details: spec.details && { ...spec.details },
     techniques: [...spec.techniques],
     examples: spec.examples.map((example) => ({ ...example })),
     documents: spec.documents.map((doc) => ({ ...doc })),

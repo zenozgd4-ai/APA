@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { buildLabVariants } from "@/lib/engine/lab";
+import { withTask } from "@/lib/engine/questions";
 import type { RunResult } from "@/lib/engine/types";
 import {
   getDraftSnapshot,
@@ -61,7 +62,7 @@ export function LabWorkbench() {
           <Textarea
             aria-label={t.task}
             value={spec.task}
-            onChange={(event) => writeDraft({ ...spec, task: event.target.value })}
+            onChange={(event) => writeDraft(withTask(spec, event.target.value))}
             placeholder={t.taskPlaceholder}
             className="min-h-24"
           />

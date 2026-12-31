@@ -8,6 +8,7 @@ import { Instruments } from "@/components/instruments";
 import { useOwnKey } from "@/components/own-key";
 import { PartsTray } from "@/components/parts-tray";
 import { useLocale } from "@/components/providers";
+import { QuickQuestions } from "@/components/quick-questions";
 import { Repairs } from "@/components/repairs";
 import { RunOutput } from "@/components/run-output";
 import { TechniqueSettings } from "@/components/technique-settings";
@@ -27,6 +28,7 @@ import { assemblePrompt, assembleSections } from "@/lib/engine/assemble";
 import { kindLabel, recommendTechniques } from "@/lib/engine/analyze";
 import { partStates, scorePrompt } from "@/lib/engine/diagnose";
 import { optimizeSpec, rewriteTask } from "@/lib/engine/optimize";
+import { withTask } from "@/lib/engine/questions";
 import { rulesFor } from "@/lib/engine/rules";
 import { SAMPLE_TASKS } from "@/lib/engine/samples";
 import { createId, toggleTechnique } from "@/lib/engine/spec";
@@ -182,10 +184,11 @@ export function Studio() {
               id="task"
               ref={taskRef}
               value={spec.task}
-              onChange={(event) => update("task", event.target.value)}
+              onChange={(event) => writeDraft(withTask(spec, event.target.value))}
               placeholder={t.taskPlaceholder}
               className="min-h-32"
             />
+            <QuickQuestions spec={spec} onAnswer={(details) => update("details", details)} />
             <div className="flex flex-wrap gap-2">
               <Button
                 onClick={() => {

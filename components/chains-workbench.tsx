@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { assembleChain, defaultChain, fillPreviousOutput } from "@/lib/engine/chain";
+import { withTask } from "@/lib/engine/questions";
 import { createId } from "@/lib/engine/spec";
 import type { ChainStep, RunResult } from "@/lib/engine/types";
 import {
@@ -144,7 +145,7 @@ export function ChainsWorkbench() {
             ref={taskRef}
             aria-label={t.task}
             value={spec.task}
-            onChange={(event) => writeDraft({ ...spec, task: event.target.value })}
+            onChange={(event) => writeDraft(withTask(spec, event.target.value))}
             placeholder={t.taskPlaceholder}
             className="min-h-24"
           />

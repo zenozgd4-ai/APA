@@ -38,6 +38,8 @@ export type SourceDoc = {
 export type PromptSpec = {
   locale: Locale;
   task: string;
+  /** What the person said about their situation, by question. */
+  details?: Record<string, string>;
   role: string;
   techniques: TechniqueId[];
   examples: FewShotExample[];
