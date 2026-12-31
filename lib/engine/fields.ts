@@ -13,14 +13,20 @@ export const MAX_VALUE = 20_000;
 /** Beyond this, a value is a text of its own: marks show where it starts and ends. */
 const SHORT_VALUE = 200;
 
+/** "Label: Refund", the last line asked of a model that sorts. */
+const LABEL_LINE = /^[*_\s>-]*(?:étiquette|label)[*_\s]*:[*_\s]*(\S.*)$/gimu;
+
 export function hasField(text: string): boolean {
   return text.search(FIELD) !== -1;
 }
 
+export function placeNames(text: string): string[] {
+  return [...new Set([...text.matchAll(FIELD)].map((match) => match[1]))];
+}
+
 /** The names of the places left to fill, in the order they are met. */
 export function fieldNames(spec: PromptSpec): string[] {
-  const text = [spec.task, spec.role, ...spec.constraints].join("\n");
-  return [...new Set([...text.matchAll(FIELD)].map((match) => match[1]))];
+  return placeNames([spec.task, spec.role, ...spec.constraints].join("\n"));
 }
 
 /** A place can be called "constructor": only the values that were given count. */
@@ -28,12 +34,24 @@ function valueOf(values: Record<string, string> | undefined, name: string): stri
   return values && Object.hasOwn(values, name) ? values[name].trim() : "";
 }
 
+/**
+ * A place alone on its line holds a text of its own. The marks are part of the prompt, so that
+ * they are there too when it is copied and filled somewhere else.
+ */
+export function markPlaces(text: string): string {
+  return text.replace(/^[ \t]*\{\{\s*([^{}\n]{1,40}?)\s*\}\}[ \t]*$/gm, (place, name: string) => {
+    const tag = tagOf(name);
+    return `<${tag}>\n${place.trim()}\n</${tag}>`;
+  });
+}
+
 /** Puts the values in their places. A place without a value stays as it is. */
 export function fillFields(text: string, values: Record<string, string> | undefined): string {
   if (!values) return text;
-  return text.replace(FIELD, (place, name: string) => {
+  return text.replace(FIELD, (place, name: string, at: number) => {
     const value = valueOf(values, name);
     if (!value) return place;
+    if (text.slice(0, at).endsWith(`<${tagOf(name)}>\n`)) return value;
     if (!value.includes("\n") && value.length <= SHORT_VALUE) return value;
     return `\n<${tagOf(name)}>\n${value}\n</${tagOf(name)}>`;
   });
@@ -97,7 +115,9 @@ function comparable(text: string): string {
 export function holdsExpected(answer: string, expected: string): boolean {
   const wanted = comparable(expected);
   if (!wanted) return false;
-  const text = comparable(answer);
+  // The sentence before the label can name the other labels too.
+  const label = [...answer.matchAll(LABEL_LINE)].at(-1)?.[1];
+  const text = comparable(label ?? answer);
   for (let at = text.indexOf(wanted); at !== -1; at = text.indexOf(wanted, at + 1)) {
     // "42" is not in "142", nor "urgent" in "urgently".
     const before = text[at - 1] ?? " ";

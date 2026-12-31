@@ -1,5 +1,5 @@
 import { asksForCode, detectTaskKind, plainText, reworksText } from "./detect";
-import { hasField } from "./fields";
+import { hasField, placeNames } from "./fields";
 import type { Locale, PromptSpec } from "./types";
 
 type Wording = Record<Locale, string>;
@@ -77,6 +77,16 @@ export function sortsNoText(task: string): boolean {
   return !/[:\n]|https?:|\d{2,}/.test(text);
 }
 
+/** One text at a time goes in the place: the answer is about that one, not a list. */
+export function readsOneText(task: string): boolean {
+  const names = placeNames(task);
+  return (
+    names.length > 0 &&
+    sortsNoText(task) &&
+    names.every((name) => !/s$/i.test(name) || /^avis$/i.test(name))
+  );
+}
+
 /** The place where the text to sort or to read goes, when the task has none. */
 export function placeFor(task: string, locale: Locale): string {
   const text = plainText(task);
@@ -126,36 +136,38 @@ If the goal looks out of reach, say so and give a realistic one.`,
 Si le but paraît hors de portée, dites-le et donnez-en un réaliste.`,
   },
   document: {
-    en: `The document is ready to send, and as short as its reader needs in order to act:
+    en: `The document is ready to send:
 1. it opens with what the reader wants to know or has to decide;
-2. every fact, price, date, and condition given is in it, exact, and it also says what is not included;
-3. it answers what worries this reader;
-4. its sentences can be checked: "within 3 days", not "quickly";
-5. it ends with the next step: who does what, and by when.
-Put any missing information in square brackets. Invent no promise and no figure.`,
-    fr: `Le document est prêt à envoyer, et aussi court que son lecteur en a besoin pour agir :
+2. every fact, price, date, and condition given is in it, with its exact meaning; if something is left out of the offer or the rules, it says so;
+3. it answers what worries this reader with what is really planned;
+4. each point is explained enough for the reader to act without asking again;
+5. it ends with the next step.
+Put any missing information in square brackets. Invent no promise, no deadline, and no figure.`,
+    fr: `Le document est prêt à envoyer :
 1. il s'ouvre sur ce que le lecteur veut savoir ou doit décider ;
-2. chaque fait, prix, date et condition donnés s'y trouvent, exacts, et il dit aussi ce qui n'est pas compris ;
-3. il répond à ce qui inquiète ce lecteur ;
-4. ses phrases se vérifient : « sous 3 jours », pas « rapidement » ;
-5. il finit par la prochaine étape : qui fait quoi, et avant quand.
-Mettez entre crochets toute information qui manque. N'inventez ni promesse ni chiffre.`,
+2. chaque fait, prix, date et condition donnés s'y trouvent, avec leur sens exact ; si quelque chose est exclu de l'offre ou des règles, il le dit ;
+3. il répond à ce qui inquiète ce lecteur par ce qui est vraiment prévu ;
+4. chaque point est assez expliqué pour que le lecteur agisse sans rien redemander ;
+5. il finit par la prochaine étape.
+Mettez entre crochets toute information qui manque. N'inventez ni promesse, ni délai, ni chiffre.`,
   },
   content: {
     en: `The text is ready to publish:
-1. one idea only, and the first sentence opens it with something concrete;
-2. the true facts and figures given, and no others: no invented statistic, story, or quote;
-3. the limits said frankly, as they save complaints later;
-4. the reader's own words, with no cliché and no superlative;
-5. one clear thing to do, at the end.
-Keep to the length asked for.`,
+1. one idea, opened from the first sentence by a concrete fact;
+2. the facts given, each with its exact meaning (what was before, what changed), and no others: no invented statistic, story, or quote;
+3. what this reader can draw from it for their own case, explained enough to convince;
+4. the limits said frankly;
+5. their own words, with no cliché and no superlative;
+6. one clear thing to do, at the end.
+Use the length asked for fully, without going past it.`,
     fr: `Le texte est prêt à publier :
-1. une seule idée, et la première phrase l'ouvre par du concret ;
-2. les vrais faits et chiffres donnés, et aucun autre : ni statistique, ni histoire, ni témoignage inventés ;
-3. les limites dites franchement, car elles évitent des plaintes plus tard ;
-4. les mots du lecteur, sans cliché ni superlatif ;
-5. une seule chose à faire, claire, à la fin.
-Respectez la longueur demandée.`,
+1. une seule idée, ouverte dès la première phrase par un fait concret ;
+2. les faits donnés, chacun avec son sens exact (ce qui était avant, ce qui a changé), et aucun autre : ni statistique, ni histoire, ni témoignage inventés ;
+3. ce que ce lecteur peut en tirer pour son propre cas, assez expliqué pour convaincre ;
+4. les limites dites franchement ;
+5. ses mots à lui, sans cliché ni superlatif ;
+6. une seule chose à faire, claire, à la fin.
+Utilisez toute la longueur demandée, sans la dépasser.`,
   },
   code: {
     en: `The code is complete and runs as it is:

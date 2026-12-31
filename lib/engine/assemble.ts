@@ -1,5 +1,6 @@
 import { asksForCode, detectTaskKind, namesSource } from "./detect";
-import { jobBrief } from "./jobs";
+import { markPlaces } from "./fields";
+import { jobBrief, readsOneText } from "./jobs";
 import { detailsText, detailsTitle } from "./questions";
 import { askedForm, askedLanguage, askedLimits, hasFigures } from "./request";
 import { isLight, rulesAboutPerson, rulesForKnownCase, writtenRules } from "./rules";
@@ -111,7 +112,7 @@ export function assembleSections(spec: PromptSpec, step?: StepText): PromptSecti
   add("task", ["task"],
     section(
       tx(locale, "Task", "Tâche"),
-      spec.task.trim() || tx(locale, "[Write the task here]", "[Écrivez la tâche ici]"),
+      markPlaces(spec.task.trim()) || tx(locale, "[Write the task here]", "[Écrivez la tâche ici]"),
     ),
   );
 
@@ -239,7 +240,9 @@ function lightSections(spec: PromptSpec): PromptSection[] {
   const rules = details
     ? rulesForKnownCase(spec)
     : writtenRules(spec);
-  const sections: PromptSection[] = [{ id: "task", parts: ["task"], text: spec.task.trim() }];
+  const sections: PromptSection[] = [
+    { id: "task", parts: ["task"], text: markPlaces(spec.task.trim()) },
+  ];
   if (details) {
     const title = `${detailsTitle(spec.locale)}${tx(spec.locale, ":", " :")}`;
     sections.push({ id: "details", parts: ["task"], text: `${title}\n${details}` });
@@ -473,11 +476,32 @@ function exactFigures(locale: Locale): string {
 }
 
 function formatInstructions(spec: PromptSpec): string {
+  if (spec.outputFormat === "markdown" && askedForm(spec.task) === null && readsOneText(spec.task)) {
+    return oneTextInstructions(spec);
+  }
   const shape = shapeInstructions(spec);
   // Valid JSON has no room for a sentence before or after it.
   if (spec.outputFormat === "json") return shape;
   const language = detectTaskKind(spec.task) === "writing" ? askedLanguage(spec.task) : null;
   return [answerPlace(spec), shape, language].filter(Boolean).join("\n");
+}
+
+/**
+ * Asked for "one item per line", small models made up other customers to fill the list. Asked for
+ * the label alone, they picked it before they had weighed the rules.
+ */
+function oneTextInstructions({ task, locale }: PromptSpec): string {
+  return detectTaskKind(task) === "classification"
+    ? tx(
+        locale,
+        'You receive a single text to sort. First write one short sentence: what it says, and the rule that applies. Then a last line: "Label: …".',
+        "Vous recevez un seul texte à classer. Écrivez d'abord une phrase courte : ce qu'il dit, et la règle qui s'applique. Puis une dernière ligne : « Étiquette : … ».",
+      )
+    : tx(
+        locale,
+        "You receive a single text to read. Write one line for each piece of information asked for, in the same order, as “name: value”, and nothing else. If one has to be worked out, do the calculation first, on one line.",
+        "Vous recevez un seul texte à lire. Écrivez une ligne par information demandée, dans le même ordre, sous la forme « nom : valeur », et rien d'autre. S'il faut en calculer une, faites d'abord le calcul, sur une ligne.",
+      );
 }
 
 function shapeInstructions(spec: PromptSpec): string {

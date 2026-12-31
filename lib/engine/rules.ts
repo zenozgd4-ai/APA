@@ -1,6 +1,6 @@
 import { plainRequest } from "./analyze";
 import { asksForCode, asksToTranslate, detectTaskKind, reworksText } from "./detect";
-import { jobOf } from "./jobs";
+import { jobOf, sortsNoText } from "./jobs";
 import { askedForm, hasFigures } from "./request";
 import { RETIRED_RULES, defaultConstraints } from "./techniques";
 import type { Locale, PromptSpec, TaskKind } from "./types";
@@ -91,6 +91,10 @@ const RULE = {
   asWritten: {
     en: "Copy each value as it is written. Do not work out or invent one that is missing.",
     fr: "Relevez chaque valeur telle qu'elle est écrite. Ne déduisez pas et n'inventez pas celle qui manque.",
+  },
+  asAsked: {
+    en: "Take each value from the text, in the form asked for. Never invent one.",
+    fr: "Prenez chaque valeur dans le texte, sous la forme demandée. N'en inventez aucune.",
   },
   markMissing: {
     en: "If a value is missing or uncertain, say so in its place: null in JSON, “not given” elsewhere.",
@@ -195,11 +199,28 @@ export function writtenRules(spec: PromptSpec): string[] {
  * counted on benefits nobody had mentioned. A later step then took it for a fact.
  */
 export function rulesAboutPerson(spec: PromptSpec): string[] {
-  const rules = writtenRules(spec);
+  const rules = sortsNoText(spec.task) ? rulesLeftOpen(spec) : writtenRules(spec);
   const advises = ["general", "analysis"].includes(detectTaskKind(spec.task));
   if (!advises || asksForCode(spec.task)) return rules;
   const usual: string[] = Object.values(RULE.usualCase);
   return [...rules.filter((rule) => !usual.includes(rule)), RULE.notAssumed[spec.locale]];
+}
+
+/**
+ * The person said what to do with a doubtful case or a missing value: a general rule on the same
+ * point would go against it.
+ */
+function rulesLeftOpen(spec: PromptSpec): string[] {
+  const said = (id: string) => Boolean(spec.details?.[id]?.trim());
+  const is = (rule: string, ours: Wording) => rule === ours.en || rule === ours.fr;
+  return writtenRules(spec).flatMap((rule) => {
+    if (said("unsure") && is(rule, RULE.mainPoint)) return [];
+    if (said("missing") && is(rule, RULE.markMissing)) return [];
+    if ((said("missing") || said("fields")) && is(rule, RULE.asWritten)) {
+      return [RULE.asAsked[spec.locale]];
+    }
+    return [rule];
+  });
 }
 
 /** Once the person has described their case, one rule is enough. The visitor's own rules stay. */
