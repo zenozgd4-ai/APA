@@ -29,6 +29,7 @@ import {
 } from "@/lib/engine/fields";
 import { withTask } from "@/lib/engine/questions";
 import { createId } from "@/lib/engine/spec";
+import { correctionPrompt, type WrongSum } from "@/lib/engine/sums";
 import type { ChainStep, RunResult } from "@/lib/engine/types";
 import {
   getChainSnapshot,
@@ -145,6 +146,32 @@ export function ChainsWorkbench() {
     }
     setRunning(null);
     if (all) setFinishedId(plan.at(-1)?.id ?? null);
+  }
+
+  /** The answer of one step, asked again with the right totals. */
+  async function correct(index: number, sums: WrongSum[]) {
+    const step = assembled[index]!;
+    const output = outputs[step.id];
+    if (!output) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setError(null);
+    setRunning({ index, all: false });
+    try {
+      const previous = outputs[assembled[index - 1]?.id ?? ""]?.text || t.previousOutput;
+      const prompt = fillPreviousOutput(fillFields(step.prompt, values), previous);
+      const result = await requestRun(
+        filledSpec(spec, values),
+        correctionPrompt(prompt, output.text, sums, locale),
+        controller.signal,
+      );
+      setOutputs((current) => ({ ...current, [step.id]: result }));
+    } catch (cause) {
+      if (!controller.signal.aborted) {
+        setError({ stepId: step.id, text: runErrorText(cause, t) });
+      }
+    }
+    if (request.current === controller) setRunning(null);
   }
 
   return (
@@ -265,7 +292,14 @@ export function ChainsWorkbench() {
                       {error.text}
                     </p>
                   ) : null}
-                  {output ? <RunOutput id={`result-${step.id}`} result={output} /> : null}
+                  {output ? (
+                    <RunOutput
+                      id={`result-${step.id}`}
+                      result={output}
+                      busy={running !== null}
+                      onCorrect={(sums) => correct(index, sums)}
+                    />
+                  ) : null}
                 </CardContent>
               </Card>
             </li>

@@ -42,6 +42,7 @@ import { withTask } from "@/lib/engine/questions";
 import { rulesFor } from "@/lib/engine/rules";
 import { SAMPLE_TASKS } from "@/lib/engine/samples";
 import { createId, toggleTechnique } from "@/lib/engine/spec";
+import { correctionPrompt, type WrongSum } from "@/lib/engine/sums";
 import type { PromptSpec, Repair, RunResult } from "@/lib/engine/types";
 import {
   getDraftSnapshot,
@@ -137,6 +138,21 @@ export function Studio() {
     setRunError("");
     try {
       setResult(await requestRun(filledSpec(spec, values), filled));
+    } catch (cause) {
+      setRunError(runErrorText(cause, t));
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  /** The same request with the answer to correct: the right totals are given, not asked for. */
+  async function correct(sums: WrongSum[]) {
+    if (!result) return;
+    setRunning(true);
+    setRunError("");
+    try {
+      const prompt = correctionPrompt(filled, result.text, sums, locale);
+      setResult(await requestRun(filledSpec(spec, values), prompt));
     } catch (cause) {
       setRunError(runErrorText(cause, t));
     } finally {
@@ -300,7 +316,7 @@ export function Studio() {
           ) : null}
 
           {result ? (
-            <RunOutput result={result} />
+            <RunOutput result={result} busy={running} onCorrect={correct} />
           ) : (
             <p className="text-sm text-muted-foreground">
               {own

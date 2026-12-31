@@ -182,6 +182,9 @@ export const copy = {
     runNoAnswer: "The AI did not answer. Try again in a moment.",
     sampleResult: "Sample",
     liveResult: "Real answer",
+    wrongSums: "Wrong sums in this answer",
+    wrongSum: "{sum} makes {right}, not {written}.",
+    correctSums: "Have the sums corrected",
     pagesRead: "Pages read for this answer",
     pagesUnread: "Pages not read",
     pagesUnreadNote:
@@ -404,6 +407,9 @@ export const copy = {
     runNoAnswer: "L'IA n'a pas répondu. Réessayez dans un instant.",
     sampleResult: "Exemple",
     liveResult: "Réponse réelle",
+    wrongSums: "Additions fausses dans cette réponse",
+    wrongSum: "{sum} font {right}, et non {written}.",
+    correctSums: "Faire corriger les additions",
     pagesRead: "Pages lues pour cette réponse",
     pagesUnread: "Pages non lues",
     pagesUnreadNote:

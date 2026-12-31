@@ -94,7 +94,11 @@ export function placeFor(task: string, locale: Locale): string {
   return `{{${found ? found[1][locale] : locale === "fr" ? "texte" : "text"}}}`;
 }
 
-const BRIEF: Record<JobId, Wording> = {
+/**
+ * For a document or a text to publish, the answers alone did as well or better: measured, a list
+ * of qualities only made the text shorter and flatter.
+ */
+const BRIEF: Partial<Record<JobId, Wording>> = {
   assistant: {
     en: `The result is a complete system prompt, ready to paste. It speaks to the assistant ("You are…") and holds, in this order:
 1. its role, who writes to it, and its goal;
@@ -135,40 +139,6 @@ If the goal looks out of reach, say so and give a realistic one.`,
 6. un chiffre à suivre pour chaque action, et le niveau qui fait arrêter ou changer.
 Si le but paraît hors de portée, dites-le et donnez-en un réaliste.`,
   },
-  document: {
-    en: `The document is ready to send:
-1. it opens with what the reader wants to know or has to decide;
-2. every fact, price, date, and condition this reader needs is in it, with its exact meaning; if something is left out of the offer or the rules, it says so;
-3. what was only told to give you the background (internal figures, reasons, worries) guides you and is not copied: a worry gets an answer, not a heading;
-4. each point is explained enough for the reader to act without asking again;
-5. it ends with the next step, if there is one.
-Put any missing information in square brackets. Invent no promise, no deadline, and no figure.`,
-    fr: `Le document est prêt à envoyer :
-1. il s'ouvre sur ce que le lecteur veut savoir ou doit décider ;
-2. chaque fait, prix, date et condition dont ce lecteur a besoin s'y trouve, avec son sens exact ; si quelque chose est exclu de l'offre ou des règles, il le dit ;
-3. ce qui a seulement été dit pour vous éclairer (chiffres internes, raisons, inquiétudes) vous guide et n'est pas recopié : une inquiétude reçoit une réponse, pas un titre ;
-4. chaque point est assez expliqué pour que le lecteur agisse sans rien redemander ;
-5. il finit par la prochaine étape, s'il y en a une.
-Mettez entre crochets toute information qui manque. N'inventez ni promesse, ni délai, ni chiffre.`,
-  },
-  content: {
-    en: `The text is ready to publish:
-1. one idea, opened from the first sentence by a concrete fact;
-2. the facts given, each with its exact meaning (what was before, what changed), and no others: no invented statistic, story, or quote;
-3. what this reader can draw from it for their own case, explained enough to convince;
-4. the limits said frankly;
-5. their own words, with no cliché and no superlative;
-6. one clear thing to do, at the end.
-Use the length asked for fully, without going past it.`,
-    fr: `Le texte est prêt à publier :
-1. une seule idée, ouverte dès la première phrase par un fait concret ;
-2. les faits donnés, chacun avec son sens exact (ce qui était avant, ce qui a changé), et aucun autre : ni statistique, ni histoire, ni témoignage inventés ;
-3. ce que ce lecteur peut en tirer pour son propre cas, assez expliqué pour convaincre ;
-4. les limites dites franchement ;
-5. ses mots à lui, sans cliché ni superlatif ;
-6. une seule chose à faire, claire, à la fin.
-Utilisez toute la longueur demandée, sans la dépasser.`,
-  },
   code: {
     en: `The code is complete and runs as it is:
 1. it follows the language, version, formats, and names given exactly;
@@ -186,7 +156,7 @@ Dites ensuite en deux lignes comment le lancer.`,
 };
 
 export function briefFor(job: JobId, locale: Locale): string {
-  return BRIEF[job][locale];
+  return BRIEF[job]?.[locale] ?? "";
 }
 
 /** What a good result of this work holds, or "" when the task is not that kind of work. */

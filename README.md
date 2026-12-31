@@ -21,6 +21,7 @@ The renderer in `lib/machine`, the logo, and the styles were written for this pr
 - **Professional work**: a system prompt, a plan, a document, a text to publish, code, sorting, or extraction each get their own questions.
 - **Texts that change**: write `{{message}}` in the task, save the prompt once, and fill it with another text each time.
 - **Chains**: split the task into sequential steps, where each step output feeds the next. Run one step, or all of them in order. The steps are saved in the browser, one list per language.
+- **Sums**: the additions written in an answer are checked by the site. A wrong total is shown with the right one, and can be sent back to be corrected.
 - **Lab**: compare a direct prompt with stronger styles on the same task, and try a reusable prompt on up to five examples with known answers.
 - **Library**: save versions in the browser, with JSON export and import.
 - **Guide**: explain each technique and when to use it.
