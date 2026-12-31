@@ -1,4 +1,4 @@
-import { defaultChain } from "./engine/chain";
+import { defaultChain, renewStep } from "./engine/chain";
 import { localizeSpec } from "./engine/localize";
 import { createId, emptySpec } from "./engine/spec";
 import type { ChainStep, Locale, PromptSpec, SourceDoc } from "./engine/types";
@@ -197,7 +197,8 @@ function readChains(raw: string | null): SavedChains {
     const saved: SavedChains = {};
     for (const locale of ["en", "fr"] as const) {
       const steps: unknown = parsed?.[locale];
-      if (Array.isArray(steps) && steps.every(isChainStep)) saved[locale] = steps;
+      if (Array.isArray(steps) && steps.every(isChainStep))
+        saved[locale] = steps.map((step) => renewStep(step, locale));
     }
     return saved;
   } catch {
