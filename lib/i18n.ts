@@ -3,7 +3,7 @@ import type { Locale } from "./engine/types";
 
 export const copy = {
   en: {
-    product: "Advanced Prompt Angine",
+    product: "Advanced Prompt Engine",
     tagline: "Advanced prompt engineering engine",
     headline: "Build your prompt part by part",
     subline:
@@ -148,7 +148,9 @@ export const copy = {
     exportJson: "Export",
     importJson: "Import",
     guideIntro:
-      "Simple prompts ask for the answer directly. Advanced prompts steer how the model thinks.",
+      "The seven pieces of the ring, in the same order and the same colours as in the Studio: the task in the middle, six pieces around it.",
+    guideTaskWhen: "Always: without it, the ring cannot close.",
+    guideTaskExample: "Write the task the way you want the model to carry it out.",
     sampleMode: "Sample mode",
     liveMode: "Live run: the AI is also given today's date.",
     ownMode: "Live run with your {service} key: the AI is also given today's date.",
@@ -225,7 +227,7 @@ export const copy = {
       "The engine covers in-app auto-optimization. The library stores versions locally in the browser.",
   },
   fr: {
-    product: "Advanced Prompt Angine",
+    product: "Advanced Prompt Engine",
     tagline: "Moteur d'ingénierie de prompts avancée",
     headline: "Assemblez votre prompt pièce par pièce",
     subline:
@@ -374,7 +376,9 @@ export const copy = {
     exportJson: "Exporter",
     importJson: "Importer",
     guideIntro:
-      "Un prompt simple demande la réponse directement. Un prompt avancé oriente la façon dont le modèle raisonne.",
+      "Les sept pièces de l'anneau, dans le même ordre et les mêmes couleurs que dans le Studio : la tâche au centre, six pièces autour.",
+    guideTaskWhen: "Toujours : sans elle, l'anneau ne peut pas se fermer.",
+    guideTaskExample: "Écrivez la tâche comme vous voulez que le modèle l'exécute.",
     sampleMode: "Mode exemple",
     liveMode: "Exécution réelle : l'IA reçoit aussi la date du jour.",
     ownMode: "Exécution réelle avec votre clé {service} : l'IA reçoit aussi la date du jour.",

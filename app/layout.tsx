@@ -16,7 +16,7 @@ const mono = Red_Hat_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Advanced Prompt Angine",
+  title: "Advanced Prompt Engine",
   description:
     "Advanced prompt engineering engine: technique assembly, prompt optimization, chains, and comparison.",
 };

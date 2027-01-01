@@ -1,4 +1,4 @@
-# Advanced Prompt Angine
+# Advanced Prompt Engine
 
 A workbench for advanced prompt engineering. It gathers ten techniques in one studio: chain-of-thought, few-shot examples, role prompting, prompt chaining, tree of thoughts, self-consistency, constraints, structured output, meta-prompting, and retrieval-style grounding.
 

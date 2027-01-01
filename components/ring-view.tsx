@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { useLocale } from "@/components/providers";
-import { TECHNIQUE_PAINT } from "@/lib/engine/accents";
+import { RING_PAINT } from "@/lib/engine/accents";
 import {
   RING_PARTS,
   ringClosed,
@@ -80,9 +80,7 @@ function clipFor(id: RingPartId): string {
 }
 
 function piecePaint(id: RingPartId): string {
-  const part = RING_PARTS.find((candidate) => candidate.id === id);
-  const technique = part?.techniques[0];
-  return technique ? TECHNIQUE_PAINT[technique] : "#4d6f65";
+  return RING_PAINT[id];
 }
 
 type RingViewProps = {
