@@ -198,17 +198,9 @@
   .ring-button:focus-visible {
     outline: none;
   }
-  /* Execution turns only the true circle inside Task. The six pieces and
-     all labels stay still, so nothing is deformed by the tilt. */
-  .ring-task-rotor {
-    transform-origin: 280px 252px;
-    animation: ring-turn 1.6s linear infinite;
-  }
-  @keyframes ring-turn {
-    to {
-      transform: rotate(360deg);
-    }
-  }
+  /* Execution: three dots travel along the circle already drawn inside
+     Task (animateMotion in ring-view.tsx, off under reduced motion).
+     No extra circle, and the six pieces and all labels stay still. */
 
   /* the score in the middle, the four readings it is made of around it */
   .instruments {

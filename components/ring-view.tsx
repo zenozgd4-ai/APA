@@ -42,9 +42,9 @@ function arc(radius: number, from: number, to: number, sweep: 0 | 1): string {
 
 /** One annular piece. A wide half-angle leaves a small gap to its neighbours;
  * a narrow one leaves the ring visibly dispersed. */
-function sectorPath(centre: number, half = 28.4, grow = 0): string {
+function sectorPath(centre: number, half = 28.4, grow = 0, inner = R_IN): string {
   const rOut = R_OUT + grow;
-  const rIn = R_IN - grow;
+  const rIn = inner - grow;
   const [x1, y1] = point(rOut, centre - half);
   const [x2, y2] = point(rIn, centre + half);
   return [
@@ -65,6 +65,9 @@ function inlayPath(centre: number, span = 24): string {
 type RingPose = {
   offsets: Record<Exclude<RingPartId, "task">, number>;
   half: number;
+  /** Inner edge of the pieces: far from Task while open, touching its
+   * circle (R_CENTRE) once closed, so the closure is really applied. */
+  inner: number;
   centre: number;
   /** 0 while open, 1 once the fasteners and glow are in. */
   lock: number;
@@ -89,6 +92,7 @@ function targetPose(
   return {
     offsets,
     half: closed ? 29.3 : 25,
+    inner: closed ? R_CENTRE + 1 : R_IN,
     centre: closed ? 1 : 0.93,
     lock: closed ? 1 : 0,
   };
@@ -130,6 +134,7 @@ function poseAt(anim: RingAnim, now: number): RingPose {
   return {
     offsets,
     half: anim.from.half + (anim.to.half - anim.from.half) * smooth,
+    inner: anim.from.inner + (anim.to.inner - anim.from.inner) * smooth,
     centre: anim.from.centre + (anim.to.centre - anim.from.centre) * smooth,
     lock:
       anim.from.lock +
@@ -213,6 +218,15 @@ export function RingView({
   const [now, setNow] = useState(0);
   const [seenKey, setSeenKey] = useState(poseKey);
   const [heldPose, setHeldPose] = useState<RingPose | null>(null);
+  const [prevPose, setPrevPose] = useState<RingPose>(target);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
   const livePose = anim ? poseAt(anim, now) : target;
   // During execution the six pieces and every label stay exactly still; only
   // the circle inside Task turns. Any change of readiness while running is
@@ -226,7 +240,11 @@ export function RingView({
   }
   if (!running && poseKey !== seenKey) {
     setSeenKey(poseKey);
-    const from = heldPose ?? pose;
+    // Start from where the pieces actually are (held pose, a travel already
+    // under way, or the previous resting pose) — never from the new target,
+    // which would make the closure jump instead of being applied.
+    const from = heldPose ?? (anim ? livePose : prevPose);
+    setPrevPose(target);
     const reduced =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -313,6 +331,7 @@ export function RingView({
       data-closed={closed}
       data-running={running}
       data-closure={pose.lock.toFixed(2)}
+      data-inner={pose.inner.toFixed(1)}
     >
       <div className="ring-stage">
         <svg
@@ -361,13 +380,13 @@ export function RingView({
                 >
                   {/* dark side, cream top: the piece has thickness */}
                   <path
-                    d={sectorPath(angle, pose.half)}
+                    d={sectorPath(angle, pose.half, 0, pose.inner)}
                     transform="translate(0 11)"
                     fill="var(--ink)"
                     opacity={piece.state === "neutral" ? 0.45 : 0.9}
                   />
                   <path
-                    d={sectorPath(angle, pose.half)}
+                    d={sectorPath(angle, pose.half, 0, pose.inner)}
                     fill={
                       piece.state === "fault"
                         ? "#f3d9d2"
@@ -416,7 +435,7 @@ export function RingView({
             {/* fasteners where the pieces meet */}
             {pose.lock > 0.01
               ? [-60, 0, 60, 120, 180, 240].map((angle) => {
-                  const [x, y] = point((R_IN + R_OUT) / 2, angle);
+                  const [x, y] = point((pose.inner + R_OUT) / 2, angle);
                   return (
                     <circle
                       key={angle}
@@ -472,34 +491,21 @@ export function RingView({
                 strokeWidth={7}
                 opacity={pieces.task.state === "fault" ? 1 : 0.85}
               />
-              {/* Task has its own true circle. It is the only thing that
-                  turns during execution; the label over it stays still. */}
-              <g
-                className={running ? "ring-task-rotor" : undefined}
-                data-task-rotor={running || undefined}
-              >
-                <circle
-                  cx={CX}
-                  cy={CY}
-                  r={58}
-                  fill="none"
-                  stroke={
-                    pieces.task.state === "fault"
-                      ? "var(--oxide-deep)"
-                      : piecePaint("task")
-                  }
-                  strokeWidth={5}
-                  strokeDasharray="30 20.4"
-                  strokeLinecap="round"
-                  opacity={running ? 1 : 0.55}
-                />
-                {[0, 120, 240].map((angle) => {
-                  const rad = (angle * Math.PI) / 180;
+              {/* No extra circle: the dots sit on the circle already drawn
+                  above (rx R_CENTRE - 14) and travel along it while running,
+                  so that same circle is the one that turns. The label and
+                  the six pieces stay still. */}
+              <g data-task-rotor={running || undefined}>
+                {[0, 1, 2].map((index) => {
+                  const angle = (index * 120 * Math.PI) / 180;
+                  const rx = R_CENTRE - 14;
+                  const ry = rx * TILT;
                   return (
                     <circle
-                      key={angle}
-                      cx={CX + 58 * Math.cos(rad)}
-                      cy={CY + 58 * Math.sin(rad)}
+                      key={index}
+                      className="ring-task-dot"
+                      cx={running && !reducedMotion ? CX : CX + rx * Math.cos(angle)}
+                      cy={running && !reducedMotion ? CY : CY + ry * Math.sin(angle)}
                       r={6}
                       fill={
                         pieces.task.state === "fault"
@@ -508,7 +514,19 @@ export function RingView({
                       }
                       stroke="var(--sheet)"
                       strokeWidth={2}
-                    />
+                    >
+                      {running && !reducedMotion ? (
+                        <animateMotion
+                          dur="1.6s"
+                          repeatCount="indefinite"
+                          path={`M ${rx} 0 A ${rx} ${ry} 0 1 1 ${-rx} 0 A ${rx} ${ry} 0 1 1 ${rx} 0 Z`}
+                          begin={`${-(index * 1.6) / 3}s`}
+                          keyPoints="0;1"
+                          keyTimes="0;1"
+                          calcMode="linear"
+                        />
+                      ) : null}
+                    </circle>
                   );
                 })}
               </g>
