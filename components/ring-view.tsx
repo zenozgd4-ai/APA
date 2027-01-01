@@ -66,7 +66,7 @@ type RingPose = {
   offsets: Record<Exclude<RingPartId, "task">, number>;
   half: number;
   centre: number;
-  /** 0 while open, 1 once the fasteners, glow and lock check are in. */
+  /** 0 while open, 1 once the fasteners and glow are in. */
   lock: number;
 };
 
@@ -109,7 +109,7 @@ type RingAnim = {
 
 /** The pose at a moment of the travel between two resting poses. Pieces set
  * off one after another clockwise and land with a small snap; the lock
- * (fasteners, glow, check) lands last, once they have met. */
+ * (fasteners and glow) lands last, once they have met. */
 function poseAt(anim: RingAnim, now: number): RingPose {
   if (anim.started === null) return anim.from;
   const elapsed = now - anim.started;
@@ -192,7 +192,6 @@ export function RingView({
   const gradientId = useId().replace(/[^a-zA-Z0-9]/g, "");
   const pieces = ringStates(spec, score);
   const closed = ringClosed(pieces);
-  const spinning = running && closed;
   const [focused, setFocused] = useState<RingPartId | null>(null);
   // The pose the ring is drawn in. It starts at its resting pose, so a ring
   // that is already closed on load does not replay the closure. Whenever
@@ -213,9 +212,21 @@ export function RingView({
   const [anim, setAnim] = useState<RingAnim | null>(null);
   const [now, setNow] = useState(0);
   const [seenKey, setSeenKey] = useState(poseKey);
-  const pose = anim ? poseAt(anim, now) : target;
-  if (poseKey !== seenKey) {
+  const [heldPose, setHeldPose] = useState<RingPose | null>(null);
+  const livePose = anim ? poseAt(anim, now) : target;
+  // During execution the six pieces and every label stay exactly still; only
+  // the circle inside Task turns. Any change of readiness while running is
+  // held back, so the pieces close and lock with Task only once execution
+  // has finished and the prompt stands validated.
+  const pose = running && heldPose ? heldPose : livePose;
+  if (running && !heldPose) {
+    setHeldPose(livePose);
+    if (anim) setAnim(null);
+    if (seenKey) setSeenKey("");
+  }
+  if (!running && poseKey !== seenKey) {
     setSeenKey(poseKey);
+    const from = heldPose ?? pose;
     const reduced =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -223,13 +234,14 @@ export function RingView({
       reduced
         ? null
         : {
-            from: pose,
+            from,
             to: target,
             started: null,
-            total: target.lock > pose.lock ? 1050 : 650,
+            total: target.lock > from.lock ? 1050 : 650,
           },
     );
   }
+  if (!running && heldPose && poseKey === seenKey) setHeldPose(null);
 
   useEffect(() => {
     if (!anim) return;
@@ -262,18 +274,22 @@ export function RingView({
   const improvements = score.repairs.filter(
     (repair) => !faults.some((part) => pieces[part.id].repair?.id === repair.id),
   ).length;
-  const status = !spec.task.trim()
-    ? t.ringNoTask
-    : faults.length > 0
-      ? t.ringToComplete.replace(
-          "{name}",
-          faults.map((part) => part.name[locale]).join(", "),
-        )
-      : improvements === 0
-        ? t.ringReady
-        : improvements === 1
-          ? t.ringReadyImproveOne
-          : t.ringReadyImproveMany.replace("{n}", String(improvements));
+  const status = running
+    ? t.ringRunning
+    : !spec.task.trim()
+      ? t.ringNoTask
+      : faults.length > 0
+        ? t.ringToComplete.replace(
+            "{name}",
+            faults.map((part) => part.name[locale]).join(", "),
+          )
+        : pose.lock < 0.6
+          ? t.ringClosing
+          : improvements === 0
+            ? t.ringReady
+            : improvements === 1
+              ? t.ringReadyImproveOne
+              : t.ringReadyImproveMany.replace("{n}", String(improvements));
 
   const stateText = {
     fault: t.ringStateFault,
@@ -295,6 +311,7 @@ export function RingView({
       ref={rootRef}
       className="ring-view"
       data-closed={closed}
+      data-running={running}
       data-closure={pose.lock.toFixed(2)}
     >
       <div className="ring-stage">
@@ -310,7 +327,7 @@ export function RingView({
               <stop offset="100%" stopColor="#e7efe4" />
             </linearGradient>
           </defs>
-          <g className={spinning ? "ring-spin" : undefined}>
+          <g>
             {pose.lock > 0.01 ? (
               <ellipse
                 cx={CX}
@@ -382,7 +399,6 @@ export function RingView({
                     textAnchor="middle"
                     className="ring-label"
                     data-state={piece.state}
-                    opacity={spinning ? 0 : 1}
                   >
                     {part.name[locale]}
                   </text>
@@ -416,29 +432,11 @@ export function RingView({
                   );
                 })
               : null}
-            {pose.lock > 0.01
-              ? (() => {
-                  const [x, y] = point(R_OUT + 2, -60);
-                  const scale = 0.5 + 0.5 * pose.lock;
-                  return (
-                    <g
-                      className="ring-lock"
-                      opacity={pose.lock}
-                      transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${scale.toFixed(3)}) translate(${(-x).toFixed(1)} ${(-y).toFixed(1)})`}
-                    >
-                      <circle cx={x} cy={y} r={16} fill="var(--teal)" stroke="var(--sheet)" strokeWidth={2.5} />
-                      <text x={x} y={y + 7} textAnchor="middle" className="ring-lock-check">
-                        ✓
-                      </text>
-                    </g>
-                  );
-                })()
-              : null}
             {/* the task, in the middle: it grows to meet the pieces as they close */}
             <g
               transform={`translate(${CX} ${CY}) scale(${pose.centre.toFixed(3)}) translate(${-CX} ${-CY})`}
             >
-            <g className={running && !closed ? "ring-pulse" : undefined}>
+            <g>
               <ellipse
                 cx={CX}
                 cy={CY + 11}
@@ -474,13 +472,52 @@ export function RingView({
                 strokeWidth={7}
                 opacity={pieces.task.state === "fault" ? 1 : 0.85}
               />
+              {/* Task has its own true circle. It is the only thing that
+                  turns during execution; the label over it stays still. */}
+              <g
+                className={running ? "ring-task-rotor" : undefined}
+                data-task-rotor={running || undefined}
+              >
+                <circle
+                  cx={CX}
+                  cy={CY}
+                  r={58}
+                  fill="none"
+                  stroke={
+                    pieces.task.state === "fault"
+                      ? "var(--oxide-deep)"
+                      : piecePaint("task")
+                  }
+                  strokeWidth={5}
+                  strokeDasharray="30 20.4"
+                  strokeLinecap="round"
+                  opacity={running ? 1 : 0.55}
+                />
+                {[0, 120, 240].map((angle) => {
+                  const rad = (angle * Math.PI) / 180;
+                  return (
+                    <circle
+                      key={angle}
+                      cx={CX + 58 * Math.cos(rad)}
+                      cy={CY + 58 * Math.sin(rad)}
+                      r={6}
+                      fill={
+                        pieces.task.state === "fault"
+                          ? "var(--oxide-deep)"
+                          : "var(--teal)"
+                      }
+                      stroke="var(--sheet)"
+                      strokeWidth={2}
+                    />
+                  );
+                })}
+              </g>
               <text
                 x={CX}
                 y={CY + 7}
                 textAnchor="middle"
                 className="ring-label"
                 data-state={pieces.task.state}
-                opacity={spinning ? 0 : 1}
               >
                 {RING_PARTS[0].name[locale]}
               </text>
@@ -531,11 +568,6 @@ export function RingView({
         className={pose.lock > 0.6 ? "mt-3 ring-status ring-status-closed" : "mt-3 ring-status"}
         role="status"
       >
-        {pose.lock > 0.6 ? (
-          <span className="ring-status-check" aria-hidden="true">
-            ✓
-          </span>
-        ) : null}
         <strong className="font-semibold">{status}</strong>
       </p>
       <span className="sr-only">{t.ringNames}</span>
