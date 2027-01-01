@@ -54,3 +54,11 @@ Then open `http://127.0.0.1:43187`.
 npm run build
 npm start -- --hostname 127.0.0.1 --port 43187
 ```
+
+## MCP server for agents
+
+The site is also a stateless Streamable HTTP MCP server at `/api/mcp` (docs page: `/mcp`). One tool, `optimize_prompt`: send `task` plus optional `locale` (`en`/`fr`), `context`, `details`, `role`, `constraints`, `examples`, `sources`, `output_format`, `json_schema`, `techniques`; receive the assembled prompt, score, gauges, ring piece states, faults, and unanswered questions. Deterministic rules, no AI call, no key. Connect any MCP client with the server URL `https://apa-lake-seven.vercel.app/api/mcp`.
+
+## REST API
+
+`POST /api/optimize` (docs page: `/api-docs`) runs the same engine with the same request fields and the same return shape as `optimize_prompt`, for any program that speaks HTTP. No authentication; rate limit 120 requests/minute per IP.
