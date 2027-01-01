@@ -64,7 +64,7 @@ const OPENING_ACTION = new RegExp(
   "u",
 );
 
-const UNKNOWN_RULE = /not know|n't know|unsure|not sure|uncertain|sais pas|pas sûr|incertain/i;
+const UNKNOWN_RULE = /not know|n't know|unsure|not sure|uncertain|uncertainty|sais pas|pas sûr|incertain|incertitude/i;
 const INVENTION_RULE = /invent|fabricat|make up|made[- ]up|only from|uniquement|provided|fourni/i;
 
 export type PartState = "working" | "optional" | "empty" | "needed" | "off";

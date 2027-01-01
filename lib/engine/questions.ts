@@ -373,15 +373,11 @@ export function detailLines(spec: PromptSpec): string[] {
 export function detailsText(spec: PromptSpec): string {
   const lines = detailLines(spec);
   if (lines.length === 0) return "";
-  return `${lines.join("\n")}\n\n${tx(
-    spec.locale,
-    "Take all of this into account in the answer.",
-    "Tenez compte de tout cela dans la réponse.",
-  )}`;
+  return lines.join("\n");
 }
 
 export function detailsTitle(locale: Locale): string {
-  return tx(locale, "What you need to know", "Ce qu'il faut savoir");
+  return tx(locale, "Details", "Détails");
 }
 
 /** Changes the task. Answers and values given for another request must not follow it. */

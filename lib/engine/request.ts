@@ -90,7 +90,12 @@ export function askedLimits(task: string, kind: TaskKind): string[] {
     .filter((limit) => limit.length > 2);
   const whole = task.trim().replace(/[\s.;:,]+$/, "");
   return [...new Set(limits)]
-    .filter((limit) => limit !== whole)
+    // Quoted material is what to work on, not a limit: repeating it doubles the prompt.
+    .map((limit) => limit.replace(QUOTED, " ").replace(/\bQuestions?\s*:\s*\d*\s*$/i, "").replace(/\s+/g, " ").replace(/[\s.;:,]+$/, "").trim())
+    .filter((limit) => limit.length > 2 && limit !== whole)
+    // The task sits just above: a long limit is already read there. Only when the
+    // request is far from the end is repeating it worth its tokens.
+    .filter((limit) => farAway || limit.length <= 90)
     .slice(0, MAX_LIMITS)
     .map((limit) => limit[0].toLocaleUpperCase() + limit.slice(1));
 }

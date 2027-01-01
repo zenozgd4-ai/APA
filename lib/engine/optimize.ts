@@ -18,8 +18,8 @@ function optimizedFor(spec: PromptSpec): TaskKind | undefined {
   const role = spec.role.trim();
   if (Object.values(KNOWLEDGE_ROLE).includes(role)) return "factual";
   return (Object.keys(ROLE_BY_KIND) as TaskKind[]).find((kind) =>
-    [ROLE_BY_KIND[kind], RETIRED_ROLES[kind]].some(
-      (wording) => wording && Object.values(wording).includes(role),
+    [ROLE_BY_KIND[kind], ...(RETIRED_ROLES[kind] ?? [])].some((wording) =>
+      Object.values(wording).includes(role),
     ),
   );
 }
