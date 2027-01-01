@@ -359,14 +359,34 @@ export function detailLines(spec: PromptSpec): string[] {
   if (!spec.details) return [];
   // Where the answer has room for a list of prices, one per line, it stays a list.
   const lineBreak = asksAtLength(spec.task) ? tx(spec.locale, "; ", " ; ") : " ";
-  return questionsFor(spec.task).flatMap(({ id, label }) => {
-    const answer = spec.details?.[id]
-      ?.trim()
-      .replace(/\s*\n\s*/g, lineBreak)
-      .replace(/\s+/g, " ");
-    if (!answer) return [];
-    return [`- ${label[spec.locale]}${spec.locale === "fr" ? " :" : ":"} ${answer}`];
-  });
+  const clean = (value?: string) =>
+    value?.trim().replace(/\s*\n\s*/g, lineBreak).replace(/\s+/g, " ") ?? "";
+  const line = (label: string, answer: string) =>
+    `- ${label}${spec.locale === "fr" ? " :" : ":"} ${answer}`;
+  const asked = questionsFor(spec.task);
+  const known = new Set(asked.map(({ id }) => id));
+  const lines: string[] = [];
+  // Supplied context is the case itself (for extraction, often the text to
+  // read): it must reach the prompt even when no question matches it.
+  const context = clean(spec.details.context);
+  if (context) lines.push(line(tx(spec.locale, "Context", "Contexte"), context));
+  for (const { id, label } of asked) {
+    const answer = clean(spec.details[id]);
+    if (answer) lines.push(line(label[spec.locale], answer));
+  }
+  // Anything else the caller supplied (fields wanted, limits, …) is kept
+  // under its own name instead of being silently dropped.
+  for (const [id, value] of Object.entries(spec.details)) {
+    if (id === "context" || known.has(id)) continue;
+    const answer = clean(value);
+    if (!answer) continue;
+    const label =
+      id === "fields"
+        ? tx(spec.locale, "Fields wanted", "Champs voulus")
+        : id.replace(/[_-]+/g, " ").replace(/^./, (c) => c.toUpperCase());
+    lines.push(line(label, answer));
+  }
+  return lines;
 }
 
 /** What the prompt says of the person's case, or nothing when no question was answered. */

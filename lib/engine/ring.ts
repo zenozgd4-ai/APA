@@ -67,7 +67,7 @@ function repairPiece(spec: PromptSpec, repair: Repair): RingPartId | null {
       : null;
   }
   if (id === "passage") return "context";
-  if (id === "rule:unknown" || id === "rule:invention" || id === "rule:strict-format") return "rules";
+  if (id === "rule:unknown" || id === "rule:invention" || id === "rule:strict-format" || id === "rule:contradiction") return "rules";
   if (id === "whole") return "method";
   if (id === "detail") {
     return questionsFor(spec.task).length > 0 && detailLines(spec).length === 0

@@ -163,21 +163,43 @@ function fieldName(words: string): string {
     .join("_");
 }
 
-/** The fields named in the task: "the fields name, company and city", "extract: the date, the total". */
-export function askedFields(task: string): string[] {
-  const text = requestPart(task).replaceAll("’", "'");
-  const list =
-    text.match(new RegExp(`${FIELD_WORDS}(?:\\s+(?:suivante?s|ci-dessous))?\\s*:?\\s+([^.:;\\n]+)`, "i"))?.[1] ??
-    text.match(/:\s*([^.:;\n]+,[^.:;\n]+)/)?.[1];
-  if (!list) return [];
-  const items = list
+/** Field names from a list as written: "vendor_name, invoice date and total_eur". */
+export function fieldNamesFrom(list: string): string[] {
+  const cleaned = list
+    .replace(/\([^)]*\)/g, " ")
+    .split(/\s+(?:from|dans|depuis|à partir de|in the|from the)\s+/i)[0];
+  const items = cleaned
     .split(/,\s*(?:(?:et|and|ou|or)\s+)?|\s+(?:et|and)\s+/)
-    .map((item) => item.trim().replace(ARTICLE, "").trim())
+    .map((item) => item.trim().replace(ARTICLE, "").replace(/["'`]/g, "").trim())
     .filter(Boolean);
   // Longer items are sentences, not the names of fields.
   if (items.length < 2 || items.length > 12) return [];
   if (items.some((item) => item.split(/\s+/).length > 4)) return [];
   return [...new Set(items.map(fieldName))].filter(Boolean);
+}
+
+const EXTRACT_VERB =
+  "(?:extract|retrieve|pull|return|extrai\\w*|extray\\w*|relev\\w*|renvoy\\w*|r[ée]cup[èe]r\\w*)";
+
+/**
+ * The fields named in the task: "the fields name, company and city",
+ * "extract vendor_name, invoice_date and total_eur from the invoice",
+ * "extract: the date, the total". The names asked for are kept as written
+ * (snake_case stays snake_case) instead of a general schema hiding them.
+ */
+export function askedFields(task: string): string[] {
+  const text = requestPart(task).replaceAll("’", "'");
+  const list =
+    text.match(new RegExp(`${FIELD_WORDS}(?:\\s+(?:suivante?s|ci-dessous))?\\s*:?\\s+([^.:;\\n]+)`, "i"))?.[1] ??
+    text.match(
+      new RegExp(
+        `\\b${EXTRACT_VERB}\\b\\s*:?\\s+(?:the\\s+|les?\\s+|la\\s+)?([^.:;\\n]+?)(?=\\s+(?:from|dans|depuis|à partir de|in)\\b|[.:;\\n]|$)`,
+        "i",
+      ),
+    )?.[1] ??
+    text.match(/:\s*([^.:;\n]+,[^.:;\n]+)/)?.[1];
+  if (!list || !list.includes(",")) return [];
+  return fieldNamesFrom(list);
 }
 
 type FieldKind = "string" | "number" | "boolean";
@@ -291,43 +313,75 @@ const EACH: Record<Locale, string> = { en: "each", fr: "chacun" };
 const EXACT_BEFORE = "(?:exactement|exactly|بالضبط|تمامًا|تماما)";
 const MAX_BEFORE = "(?:au maximum|max(?:imum)?|at most|no more than|pas plus de|كحد أقصى|بحد أقصى|على الأكثر)";
 const MAX_AFTER = "(?:maximum|max|at most|كحد أقصى|بحد أقصى|على الأكثر)";
+const MIN_BEFORE = "(?:au minimum|min(?:imum)?|at least|no fewer than|no less than|pas moins de|كحد أدنى|بحد أدنى|على الأقل)";
+const MIN_AFTER = "(?:minimum|min|at least|كحد أدنى|بحد أدنى|على الأقل)";
 const PER_ITEM = "(?:chacun(?:e)?|chaque|each|per (?:point|line|item|bullet)|لكل\\s+\\S+|في كل\\s+\\S+)";
+
+type StrictKind = "exact" | "max" | "min";
+type Strict = { kind: StrictKind; n: number; unit: Unit; perItem: boolean };
+
+function strictLabel({ kind, n, unit, perItem }: Strict, locale: Locale): string {
+  const label = UNIT_LABEL[unit][locale];
+  if (locale === "fr") {
+    if (kind === "exact") return `Exactement ${n} ${label}.`;
+    if (kind === "max") return `${n} ${label} maximum${perItem ? ` ${EACH.fr}` : ""}.`;
+    return `${n} ${label} minimum${perItem ? ` ${EACH.fr}` : ""}.`;
+  }
+  if (kind === "exact") return `Exactly ${n} ${label}.`;
+  if (kind === "max") return `At most ${n} ${label}${perItem ? ` ${EACH.en}` : ""}.`;
+  return `At least ${n} ${label}${perItem ? ` ${EACH.en}` : ""}.`;
+}
+
+/** Every strict shape constraint in the texts, structured. */
+function strictConstraints(texts: string[]): Strict[] {
+  const found: Strict[] = [];
+  const add = (item: Strict) => {
+    if (item.n > 0 && !found.some((x) => x.kind === item.kind && x.n === item.n && x.unit === item.unit && x.perItem === item.perItem)) found.push(item);
+  };
+  for (const raw of texts) {
+    if (!raw?.trim()) continue;
+    const text = ` ${raw.replaceAll("’", "'").toLowerCase()} `;
+    for (const m of text.matchAll(new RegExp(`(?:${EXACT_BEFORE}\\s+)?(${NUM})\\s+(${UNIT})(?![\\p{L}])`, "giu"))) {
+      const [whole, n, unitWord] = m;
+      const before = text.slice(Math.max(0, m.index - 30), m.index);
+      const after = text.slice(m.index + whole.length);
+      const exact = new RegExp(EXACT_BEFORE, "iu").test(whole) ||
+        new RegExp(`^\\s*(?:${EXACT_BEFORE})`, "iu").test(after);
+      const unit = unitOf(unitWord);
+      const near = text.slice(Math.max(0, m.index - 30), m.index + whole.length + 60);
+      const perItem = new RegExp(PER_ITEM, "iu").test(near);
+      const isMax = new RegExp(`${MAX_BEFORE}\\s*$`, "iu").test(before) ||
+        new RegExp(`^\\s*(?:${MAX_AFTER})`, "iu").test(after);
+      const isMin = new RegExp(`${MIN_BEFORE}\\s*$`, "iu").test(before) ||
+        new RegExp(`^\\s*(?:${MIN_AFTER})`, "iu").test(after);
+      if (isMax) add({ kind: "max", n: numValue(n), unit, perItem });
+      else if (isMin) add({ kind: "min", n: numValue(n), unit, perItem });
+      else if (exact || unit === "points") add({ kind: "exact", n: numValue(n), unit, perItem: false });
+    }
+    // One sentence / one line, said in words.
+    if (/(?:en|in)\s+(?:une?\s+seule?|one|a single)\s+(phrase|sentence|ligne|line)(?![\p{L}])/iu.test(text) ||
+        /(?:في\s+)?(?:جملة|سطر)\s+واحد(?:ة)?(?![\p{L}])/u.test(text)) {
+      add({ kind: "exact", n: 1, unit: /ligne|line|سطر/iu.test(text) ? "lines" : "sentences", perItem: false });
+    }
+  }
+  return found;
+}
 
 /** Explicit rules for every strict format constraint found in the texts. */
 export function strictFormatRules(texts: string[], locale: Locale): string[] {
   const rules: string[] = [];
   const add = (rule: string) => { if (!rules.includes(rule)) rules.push(rule); };
+  for (const item of strictConstraints(texts)) {
+    // "One single sentence" reads better than "Exactly 1 sentences".
+    if (item.kind === "exact" && item.n === 1 && (item.unit === "sentences" || item.unit === "lines")) {
+      add(locale === "fr"
+        ? `Une seule ${item.unit === "lines" ? "ligne" : "phrase"}.`
+        : `One single ${item.unit === "lines" ? "line" : "sentence"}.`);
+    } else add(strictLabel(item, locale));
+  }
   for (const raw of texts) {
     if (!raw?.trim()) continue;
     const text = ` ${raw.replaceAll("’", "'").toLowerCase()} `;
-    // Exactly N <unit> / N <unit> exactly — also a bare "3 bullet points" beside a max.
-    for (const m of text.matchAll(new RegExp(`(?:${EXACT_BEFORE}\\s+)?(${NUM})\\s+(${UNIT})(?![\\p{L}])`, "giu"))) {
-      const [whole, n, unitWord] = m;
-      const exact = new RegExp(EXACT_BEFORE, "iu").test(whole) ||
-        new RegExp(`^\\s*(?:${EXACT_BEFORE})`, "iu").test(text.slice(m.index + whole.length));
-      const unit = unitOf(unitWord);
-      const near = text.slice(Math.max(0, m.index - 30), m.index + whole.length + 60);
-      const isMax = new RegExp(`${MAX_BEFORE}\\s*$`, "iu").test(text.slice(Math.max(0, m.index - 30), m.index)) ||
-        new RegExp(`^\\s*(?:${MAX_AFTER})`, "iu").test(text.slice(m.index + whole.length));
-      const perItem = new RegExp(PER_ITEM, "iu").test(near);
-      if (isMax) {
-        add(locale === "fr"
-          ? `${numValue(n)} ${UNIT_LABEL[unit].fr} maximum${perItem ? ` ${EACH.fr}` : ""}.`
-          : `At most ${numValue(n)} ${UNIT_LABEL[unit].en}${perItem ? ` ${EACH.en}` : ""}.`);
-      } else if (exact || unit === "points") {
-        add(locale === "fr"
-          ? `Exactement ${numValue(n)} ${UNIT_LABEL[unit].fr}.`
-          : `Exactly ${numValue(n)} ${UNIT_LABEL[unit].en}.`);
-      }
-    }
-    // One sentence / one line, said in words.
-    if (/(?:en|in)\s+(?:une?\s+seule?|one|a single)\s+(phrase|sentence|ligne|line)(?![\p{L}])/iu.test(text) ||
-        /(?:في\s+)?(?:جملة|سطر)\s+واحد(?:ة)?(?![\p{L}])/u.test(text)) {
-      const line = /ligne|line|سطر/iu.test(text);
-      add(locale === "fr"
-        ? `Une seule ${line ? "ligne" : "phrase"}.`
-        : `One single ${line ? "line" : "sentence"}.`);
-    }
     // No introduction / conclusion.
     const noIntro = /(?:sans|no|without|دون|بلا|بدون)\s+(?:introduction|intro|préambule|مقدمة)/iu.test(text);
     const noOutro = /(?:sans|no|without|دون|بلا|بدون|ni|or|أو|ولا)\s+(?:conclusion|خاتمة)/iu.test(text) && noIntro;
@@ -343,4 +397,67 @@ export function strictFormatRules(texts: string[], locale: Locale): string[] {
 /** True when the texts set a strict format the model must be told as a rule. */
 export function hasStrictFormat(texts: string[]): boolean {
   return strictFormatRules(texts, "en").length > 0;
+}
+
+/**
+ * Constraints that cannot all hold at once: "exactly 3 bullet points and
+ * exactly 5", "at most 20 words and at least 200". Scored 100 before, the
+ * model had to break one of them. Only known wordings, as with strict format.
+ */
+export function contradictoryConstraints(texts: string[], locale: Locale): string[] {
+  const out: string[] = [];
+  const add = (en: string, fr: string) => {
+    const text = locale === "fr" ? fr : en;
+    if (!out.includes(text)) out.push(text);
+  };
+  const items = strictConstraints(texts);
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      const [a, b] = [items[i], items[j]];
+      if (a.unit !== b.unit || a.perItem !== b.perItem) continue;
+      const pair = (x: Strict, y: Strict) =>
+        (x.kind === "exact" && y.kind === "exact" && x.n !== y.n) ||
+        (x.kind === "exact" && y.kind === "max" && x.n > y.n) ||
+        (x.kind === "exact" && y.kind === "min" && x.n < y.n) ||
+        (x.kind === "min" && y.kind === "max" && x.n > y.n);
+      const clash = pair(a, b) || pair(b, a);
+      if (clash) {
+        add(
+          `“${strictLabel(a, "en")}” and “${strictLabel(b, "en")}” cannot both hold.`,
+          `« ${strictLabel(a, "fr")} » et « ${strictLabel(b, "fr")} » sont incompatibles.`,
+        );
+      }
+    }
+  }
+  const joined = ` ${texts.join("\n").replaceAll("’", "'").toLowerCase()} `;
+  const pairs: [RegExp, RegExp, string, string][] = [
+    [
+      /(?:sans|no|without|دون|بدون)\s+(?:introduction|intro|préambule|مقدمة)/iu,
+      /(?:commenc\w*|start\w*|begin\w*|ouvrez|open\w*|ابدأ)\b[^.;\n]{0,40}(?:introduction|intro|préambule|مقدمة)/iu,
+      "No introduction, yet start with an introduction.",
+      "Sans introduction, mais commencer par une introduction.",
+    ],
+    [
+      /(?:sans|no|without|دون|بدون)\s+(?:conclusion|خاتمة)/iu,
+      /(?:termin\w*|finis\w*|end\w*|finish\w*|close\w*|اختم|انهِ)\b[^.;\n]{0,40}(?:conclusion|خاتمة)/iu,
+      "No conclusion, yet end with a conclusion.",
+      "Sans conclusion, mais terminer par une conclusion.",
+    ],
+    [
+      /\b(?:vouvoiement|formal tone|ton formel|formally)\b/iu,
+      /\b(?:tutoiement|informal tone|ton informel|informally)\b/iu,
+      "Both a formal and an informal tone are asked for.",
+      "Un ton formel et un ton informel sont demandés à la fois.",
+    ],
+    [
+      /(?:only|uniquement|seulement|فقط)[^.;\n]{0,20}\bjson\b|\bjson\b[^.;\n]{0,20}(?:only|uniquement|seulement)/iu,
+      /(?:as|in|into|en|dans un|sous forme de)\s+(?:a\s+|un\s+)?(?:table|tableau)\b|(?:only|uniquement|seulement)[^.;\n]{0,20}(?:table|tableau)/iu,
+      "Only JSON, yet also a table.",
+      "Uniquement du JSON, mais aussi un tableau.",
+    ],
+  ];
+  for (const [one, other, en, fr] of pairs) {
+    if (one.test(joined) && other.test(joined)) add(en, fr);
+  }
+  return out;
 }

@@ -5,7 +5,8 @@ import { roleClashes } from "./role";
 import { detailLines, questionField, questionsFor } from "./questions";
 import { hasPassage, namesPage, onlyLinks, PROMPT_LIMIT } from "./sources";
 import { createId } from "./spec";
-import { isLight, rulesFor, sentAsWritten, strictRules } from "./rules";
+import { contradictoryConstraints } from "./request";
+import { engineRules, isLight, rulesFor, sentAsWritten, strictRules } from "./rules";
 import { TECHNIQUES, TECHNIQUE_MAP } from "./techniques";
 import { tx } from "./text";
 import type {
@@ -423,6 +424,34 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
           techniques: Array.from(new Set([...spec.techniques, "constraints" as TechniqueId])),
           constraints: [...rules(spec), ...strict.filter((rule) => !rules(spec).includes(rule))],
         },
+      }),
+    );
+  }
+
+  /* ---------- Contradictions: constraints that cannot all hold ---------- */
+  const ours = new Set(engineRules().flatMap((rule) => [rule.en, rule.fr]));
+  const clashes = contradictoryConstraints(
+    [task, ...Object.values(spec.details ?? {}), ...rules(spec).filter((rule) => !ours.has(rule))],
+    locale,
+  );
+  if (clashes.length > 0) {
+    inspect(
+      {
+        id: "contradictions",
+        gauge: "clarity",
+        label: say("No contradictory constraints", "Aucune contrainte contradictoire"),
+        passed: false,
+        weight: 80,
+        repair: "rule:contradiction",
+      },
+      () => ({
+        title: say("Contradictory constraints", "Contraintes contradictoires"),
+        hint: `${clashes.join(" ")} ${say(
+          "Choose which one stands: the model would have to break the other.",
+          "Choisissez celle qui tient : le modèle devrait casser l'autre.",
+        )}`,
+        action: say("Edit the task", "Modifier la tâche"),
+        focus: "task",
       }),
     );
   }
