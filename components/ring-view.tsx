@@ -40,9 +40,9 @@ function arc(radius: number, from: number, to: number, sweep: 0 | 1): string {
   return `A ${radius} ${radius * TILT} 0 0 ${sweep} ${x.toFixed(1)} ${y.toFixed(1)}`;
 }
 
-/** One annular piece, with a small gap to its neighbours. */
-function sectorPath(centre: number, grow = 0): string {
-  const half = 28.4;
+/** One annular piece. A wide half-angle leaves a small gap to its neighbours;
+ * a narrow one leaves the ring visibly dispersed. */
+function sectorPath(centre: number, half = 28.4, grow = 0): string {
   const rOut = R_OUT + grow;
   const rIn = R_IN - grow;
   const [x1, y1] = point(rOut, centre - half);
@@ -56,25 +56,108 @@ function sectorPath(centre: number, grow = 0): string {
   ].join(" ");
 }
 
-function inlayPath(centre: number): string {
-  const [x, y] = point(R_OUT - 9, centre - 24);
-  return `M ${x.toFixed(1)} ${y.toFixed(1)} ${arc(R_OUT - 9, centre - 24, centre + 24, 1)}`;
+function inlayPath(centre: number, span = 24): string {
+  const [x, y] = point(R_OUT - 9, centre - span);
+  return `M ${x.toFixed(1)} ${y.toFixed(1)} ${arc(R_OUT - 9, centre - span, centre + span, 1)}`;
+}
+
+/** How far a piece sits from its seat, and how wide the gaps are. */
+type RingPose = {
+  offsets: Record<Exclude<RingPartId, "task">, number>;
+  half: number;
+  centre: number;
+  /** 0 while open, 1 once the fasteners, glow and lock check are in. */
+  lock: number;
+};
+
+const OPEN_OFFSET = 18;
+const FAULT_OFFSET = 34;
+
+function targetPose(
+  faults: ReadonlySet<RingPartId>,
+  closed: boolean,
+): RingPose {
+  const offsets = {} as RingPose["offsets"];
+  for (const part of RING_PARTS) {
+    if (part.id === "task") continue;
+    offsets[part.id] = closed
+      ? 0
+      : faults.has(part.id)
+        ? FAULT_OFFSET
+        : OPEN_OFFSET;
+  }
+  return {
+    offsets,
+    half: closed ? 29.3 : 25,
+    centre: closed ? 1 : 0.93,
+    lock: closed ? 1 : 0,
+  };
+}
+
+function easeOutBack(t: number): number {
+  const c = 1.35;
+  const u = t - 1;
+  return 1 + (c + 1) * u * u * u + c * u * u;
+}
+
+type RingAnim = {
+  from: RingPose;
+  to: RingPose;
+  started: number | null;
+  total: number;
+};
+
+/** The pose at a moment of the travel between two resting poses. Pieces set
+ * off one after another clockwise and land with a small snap; the lock
+ * (fasteners, glow, check) lands last, once they have met. */
+function poseAt(anim: RingAnim, now: number): RingPose {
+  if (anim.started === null) return anim.from;
+  const elapsed = now - anim.started;
+  if (elapsed >= anim.total) return anim.to;
+  const closing = anim.to.lock > anim.from.lock;
+  const offsets = {} as RingPose["offsets"];
+  RING_PARTS.filter((part) => part.id !== "task").forEach((part, index) => {
+    const id = part.id as Exclude<RingPartId, "task">;
+    const local = clamp01((elapsed - index * 55) / (anim.total - 275));
+    const eased = closing ? easeOutBack(local) : 1 - Math.pow(1 - local, 3);
+    offsets[id] =
+      anim.from.offsets[id] + (anim.to.offsets[id] - anim.from.offsets[id]) * eased;
+  });
+  const smooth = 1 - Math.pow(1 - clamp01(elapsed / anim.total), 3);
+  const lockLocal = closing
+    ? clamp01((elapsed - anim.total * 0.58) / (anim.total * 0.42))
+    : clamp01(elapsed / (anim.total * 0.4));
+  return {
+    offsets,
+    half: anim.from.half + (anim.to.half - anim.from.half) * smooth,
+    centre: anim.from.centre + (anim.to.centre - anim.from.centre) * smooth,
+    lock:
+      anim.from.lock +
+      (anim.to.lock - anim.from.lock) * (1 - Math.pow(1 - lockLocal, 3)),
+  };
+}
+
+function clamp01(t: number): number {
+  return Math.min(1, Math.max(0, t));
 }
 
 /** A clip polygon for the real button laid over each piece. */
-function clipFor(id: RingPartId): string {
+function clipFor(id: RingPartId, offset = 0): string {
   if (id === "task") {
     return `circle(${(R_CENTRE / W) * 100}% at ${(CX / W) * 100}% ${(CY / H) * 100}%)`;
   }
   const centre = ANGLES[id];
+  const [ox, oy] = point(1, centre);
+  const dx = (ox - CX) * offset;
+  const dy = (oy - CY) * offset;
   const pts: string[] = [];
   for (let a = centre - 30; a <= centre + 30; a += 10) {
     const [x, y] = point(R_OUT + 14, a);
-    pts.push(`${((x / W) * 100).toFixed(2)}% ${((y / H) * 100).toFixed(2)}%`);
+    pts.push(`${(((x + dx) / W) * 100).toFixed(2)}% ${(((y + dy) / H) * 100).toFixed(2)}%`);
   }
   for (let a = centre + 30; a >= centre - 30; a -= 10) {
     const [x, y] = point(R_IN - 8, a);
-    pts.push(`${((x / W) * 100).toFixed(2)}% ${((y / H) * 100).toFixed(2)}%`);
+    pts.push(`${(((x + dx) / W) * 100).toFixed(2)}% ${(((y + dy) / H) * 100).toFixed(2)}%`);
   }
   return `polygon(${pts.join(", ")})`;
 }
@@ -111,6 +194,59 @@ export function RingView({
   const closed = ringClosed(pieces);
   const spinning = running && closed;
   const [focused, setFocused] = useState<RingPartId | null>(null);
+  // The pose the ring is drawn in. It starts at its resting pose, so a ring
+  // that is already closed on load does not replay the closure. Whenever
+  // readiness changes it travels to the new resting pose: dispersed with
+  // wide gaps while a fault remains, pieces moving in, gaps closing and
+  // locking when the prompt becomes ready. Reduced motion goes straight to
+  // the resting pose.
+  const faultKey = RING_PARTS.filter(
+    (part) => pieces[part.id].state === "fault",
+  )
+    .map((part) => part.id)
+    .join(",");
+  const target = targetPose(
+    new Set(faultKey ? (faultKey.split(",") as RingPartId[]) : []),
+    closed,
+  );
+  const poseKey = `${closed}:${faultKey}`;
+  const [anim, setAnim] = useState<RingAnim | null>(null);
+  const [now, setNow] = useState(0);
+  const [seenKey, setSeenKey] = useState(poseKey);
+  const pose = anim ? poseAt(anim, now) : target;
+  if (poseKey !== seenKey) {
+    setSeenKey(poseKey);
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setAnim(
+      reduced
+        ? null
+        : {
+            from: pose,
+            to: target,
+            started: null,
+            total: target.lock > pose.lock ? 1050 : 650,
+          },
+    );
+  }
+
+  useEffect(() => {
+    if (!anim) return;
+    let frame = 0;
+    const step = (time: number) => {
+      if (anim.started === null) {
+        setAnim((current) =>
+          current === anim ? { ...current, started: time } : current,
+        );
+      }
+      setNow(time);
+      const started = anim.started ?? time;
+      if (time - started < anim.total) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [anim]);
 
   // A pinned piece is let go by a press anywhere outside the ring.
   useEffect(() => {
@@ -155,7 +291,12 @@ export function RingView({
   }
 
   return (
-    <div ref={rootRef} className="ring-view">
+    <div
+      ref={rootRef}
+      className="ring-view"
+      data-closed={closed}
+      data-closure={pose.lock.toFixed(2)}
+    >
       <div className="ring-stage">
         <svg
           viewBox={`0 0 ${W} ${H}`}
@@ -170,28 +311,46 @@ export function RingView({
             </linearGradient>
           </defs>
           <g className={spinning ? "ring-spin" : undefined}>
+            {pose.lock > 0.01 ? (
+              <ellipse
+                cx={CX}
+                cy={CY}
+                rx={R_OUT + 7}
+                ry={(R_OUT + 7) * TILT}
+                fill="none"
+                stroke="var(--teal)"
+                strokeWidth={3}
+                opacity={0.45 * pose.lock}
+                className="ring-glow"
+              />
+            ) : null}
             {RING_PARTS.filter((part) => part.id !== "task").map((part) => {
               const id = part.id as Exclude<RingPartId, "task">;
               const piece = pieces[id];
               const angle = ANGLES[id];
               const [lx, ly] = point(163, angle);
               const [ox, oy] = point(1, angle);
-              const shift =
-                piece.state === "fault"
-                  ? `translate(${((ox - CX) * 20).toFixed(1)} ${((oy - CY) * 20).toFixed(1)})`
-                  : undefined;
+              const offset = pose.offsets[id];
+              const shift = `translate(${((ox - CX) * offset).toFixed(1)} ${((oy - CY) * offset).toFixed(1)})`;
               const [bx, by] = point(R_OUT - 4, angle + 24);
               return (
-                <g key={id} className="ring-piece" transform={shift}>
+                <g
+                  key={id}
+                  className="ring-piece"
+                  data-piece={id}
+                  data-state={piece.state}
+                  data-offset={offset.toFixed(1)}
+                  transform={shift}
+                >
                   {/* dark side, cream top: the piece has thickness */}
                   <path
-                    d={sectorPath(angle)}
+                    d={sectorPath(angle, pose.half)}
                     transform="translate(0 11)"
                     fill="var(--ink)"
                     opacity={piece.state === "neutral" ? 0.45 : 0.9}
                   />
                   <path
-                    d={sectorPath(angle)}
+                    d={sectorPath(angle, pose.half)}
                     fill={
                       piece.state === "fault"
                         ? "#f3d9d2"
@@ -210,7 +369,7 @@ export function RingView({
                   />
                   {/* a line of the colour its sections take in the prompt */}
                   <path
-                    d={inlayPath(angle)}
+                    d={inlayPath(angle, 19 + (pose.half - 25) * 1.16)}
                     fill="none"
                     stroke={piece.state === "fault" ? "var(--oxide-deep)" : piecePaint(id)}
                     strokeWidth={piece.state === "neutral" ? 4 : 9}
@@ -239,21 +398,46 @@ export function RingView({
               );
             })}
             {/* fasteners where the pieces meet */}
-            {[-60, 0, 60, 120, 180, 240].map((angle) => {
-              const [x, y] = point((R_IN + R_OUT) / 2, angle);
-              return (
-                <circle
-                  key={angle}
-                  cx={x}
-                  cy={y}
-                  r={5}
-                  fill="var(--sheet)"
-                  stroke="var(--ink-soft)"
-                  strokeWidth={1.6}
-                />
-              );
-            })}
-            {/* the task, in the middle */}
+            {pose.lock > 0.01
+              ? [-60, 0, 60, 120, 180, 240].map((angle) => {
+                  const [x, y] = point((R_IN + R_OUT) / 2, angle);
+                  return (
+                    <circle
+                      key={angle}
+                      cx={x}
+                      cy={y}
+                      r={3 + 2.5 * pose.lock}
+                      fill="var(--sheet)"
+                      stroke="var(--ink-soft)"
+                      strokeWidth={1.6}
+                      opacity={pose.lock}
+                      className="ring-fastener"
+                    />
+                  );
+                })
+              : null}
+            {pose.lock > 0.01
+              ? (() => {
+                  const [x, y] = point(R_OUT + 2, -60);
+                  const scale = 0.5 + 0.5 * pose.lock;
+                  return (
+                    <g
+                      className="ring-lock"
+                      opacity={pose.lock}
+                      transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${scale.toFixed(3)}) translate(${(-x).toFixed(1)} ${(-y).toFixed(1)})`}
+                    >
+                      <circle cx={x} cy={y} r={16} fill="var(--teal)" stroke="var(--sheet)" strokeWidth={2.5} />
+                      <text x={x} y={y + 7} textAnchor="middle" className="ring-lock-check">
+                        ✓
+                      </text>
+                    </g>
+                  );
+                })()
+              : null}
+            {/* the task, in the middle: it grows to meet the pieces as they close */}
+            <g
+              transform={`translate(${CX} ${CY}) scale(${pose.centre.toFixed(3)}) translate(${-CX} ${-CY})`}
+            >
             <g className={running && !closed ? "ring-pulse" : undefined}>
               <ellipse
                 cx={CX}
@@ -309,6 +493,7 @@ export function RingView({
                 </g>
               ) : null}
             </g>
+            </g>
           </g>
         </svg>
         {RING_PARTS.map((part) => (
@@ -316,7 +501,12 @@ export function RingView({
             key={part.id}
             type="button"
             className="ring-button"
-            style={{ clipPath: clipFor(part.id) }}
+            style={{
+              clipPath: clipFor(
+                part.id,
+                part.id === "task" ? 0 : pose.offsets[part.id],
+              ),
+            }}
             aria-label={`${part.name[locale]}, ${stateText[pieces[part.id].state]}`}
             aria-pressed={pieces[part.id].state === "fault" ? undefined : pinned === part.id}
             onClick={() => press(part.id)}
@@ -337,7 +527,15 @@ export function RingView({
           />
         ))}
       </div>
-      <p className="mt-3" role="status">
+      <p
+        className={pose.lock > 0.6 ? "mt-3 ring-status ring-status-closed" : "mt-3 ring-status"}
+        role="status"
+      >
+        {pose.lock > 0.6 ? (
+          <span className="ring-status-check" aria-hidden="true">
+            ✓
+          </span>
+        ) : null}
         <strong className="font-semibold">{status}</strong>
       </p>
       <span className="sr-only">{t.ringNames}</span>

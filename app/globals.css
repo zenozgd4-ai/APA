@@ -162,8 +162,30 @@
     width: 100%;
     height: auto;
   }
-  .ring-piece {
-    transition: transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1);
+  /* Piece travel is driven frame by frame in ring-view.tsx so the gaps
+     themselves close; no CSS transition on top of it. */
+  .ring-lock-check {
+    font-size: 19px;
+    font-weight: 800;
+    fill: var(--sheet);
+  }
+  .ring-status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .ring-status-check {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    background: var(--teal);
+    color: var(--sheet);
+    font-size: 0.85rem;
+    font-weight: 800;
+    line-height: 1;
   }
   .ring-label {
     font-size: 20px;
