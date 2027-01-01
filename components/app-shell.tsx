@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu } from "lucide-react";
+import { ChevronDown, Menu } from "lucide-react";
 import { useState } from "react";
 import { OwnKeyButton } from "@/components/own-key";
 import { useLocale } from "@/components/providers";
@@ -48,6 +48,49 @@ function Mark() {
   );
 }
 
+function IntegrationMenu({ onNavigate }: { onNavigate?: () => void }) {
+  const { t } = useLocale();
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        className="nav-link"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-current={pathname === "/mcp" ? "page" : undefined}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {t.integration}
+        <ChevronDown className="ml-1 h-4 w-4" aria-hidden="true" />
+      </button>
+      {open ? (
+        <div
+          role="menu"
+          className="absolute top-full left-0 z-50 mt-1 flex min-w-52 flex-col rounded-lg border border-[var(--border)] bg-[var(--sheet)] p-1 shadow-lg"
+        >
+          <Link
+            href="/mcp"
+            role="menuitem"
+            className="nav-link justify-start"
+            aria-current={pathname === "/mcp" ? "page" : undefined}
+            onClick={() => { setOpen(false); onNavigate?.(); }}
+          >
+            MCP
+          </Link>
+          <button type="button" role="menuitem" disabled className="nav-link justify-between opacity-50">
+            <span>API</span><span className="text-xs">{t.comingSoon}</span>
+          </button>
+          <button type="button" role="menuitem" disabled className="nav-link justify-between opacity-50">
+            <span>Skill</span><span className="text-xs">{t.comingSoon}</span>
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { t, locale, setLocale } = useLocale();
   const pathname = usePathname();
@@ -77,7 +120,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Mark />
           <span className="text-[0.9375rem] leading-tight font-semibold [font-stretch:112%] sm:text-lg">{t.product}</span>
         </Link>
-        <nav className="hidden lg:flex">{nav}</nav>
+        <nav className="hidden items-center lg:flex">{nav}<IntegrationMenu /></nav>
         <div className="flex items-center gap-2">
           <div className="language" role="group" aria-label={t.languageLabel}>
             {languages.map((language) => (
@@ -103,7 +146,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <SheetHeader>
                 <SheetTitle>{t.product}</SheetTitle>
               </SheetHeader>
-              <nav className="flex flex-col items-start gap-1 px-2 text-base">{nav}</nav>
+              <nav className="flex flex-col items-start gap-1 px-2 text-base">{nav}<IntegrationMenu onNavigate={() => setOpen(false)} /></nav>
             </SheetContent>
           </Sheet>
         </div>
