@@ -42,7 +42,7 @@ export function LibraryWorkbench() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "advanced-prompt-angine-library.json";
+    link.download = "advanced-prompt-engine-library.json";
     link.click();
     URL.revokeObjectURL(url);
   }

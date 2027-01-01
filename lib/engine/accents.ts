@@ -1,3 +1,4 @@
+import type { RingPartId } from "./ring";
 import type { Locale, TechniqueId } from "./types";
 
 export type FamilyId = "framing" | "evidence" | "reasoning" | "limits";
@@ -25,7 +26,7 @@ export const FAMILIES: Family[] = [
   },
   {
     id: "reasoning",
-    paint: "#d4533a",
+    paint: "#7b5ea7",
     name: { en: "Reasoning", fr: "Raisonnement" },
     techniques: ["cot", "tot", "selfConsistency"],
   },
@@ -57,3 +58,22 @@ export const PART_ORDER: PartId[] = [
   "constraints",
   "structured",
 ];
+
+/** The colour a part's sections take in the assembled prompt. */
+export function partPaint(id: PartId): string {
+  return id === "task" ? "#4d6f65" : TECHNIQUE_PAINT[id];
+}
+
+/**
+ * The colour of each ring piece, in the Studio and in the Guide alike:
+ * one list, so the two pages can never drift apart.
+ */
+export const RING_PAINT: Record<RingPartId, string> = {
+  task: partPaint("task"),
+  role: TECHNIQUE_PAINT.role,
+  context: TECHNIQUE_PAINT.rag,
+  examples: TECHNIQUE_PAINT.fewShot,
+  method: TECHNIQUE_PAINT.cot,
+  rules: TECHNIQUE_PAINT.constraints,
+  format: TECHNIQUE_PAINT.structured,
+};

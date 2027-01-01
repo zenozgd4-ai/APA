@@ -13,11 +13,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { PART_ORDER } from "@/lib/engine/accents";
+import { PART_ORDER, partPaint } from "@/lib/engine/accents";
 import { createId } from "@/lib/engine/spec";
 import { TECHNIQUE_MAP } from "@/lib/engine/techniques";
 import type { OutputFormat, PromptSpec, TechniqueId } from "@/lib/engine/types";
-import { partPaint } from "@/lib/machine/parts";
 
 type Update = <K extends keyof PromptSpec>(key: K, value: PromptSpec[K]) => void;
 
@@ -45,7 +44,7 @@ function Group({
   );
 }
 
-/** Settings for every fitted part that has some, in shaft order. */
+/** Settings for every fitted part that has some, in prompt order. */
 export function TechniqueSettings({ spec, update }: { spec: PromptSpec; update: Update }) {
   const { t } = useLocale();
 

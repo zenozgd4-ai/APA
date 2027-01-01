@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AttachDocument, useReading } from "@/components/attach-document";
 import { CopyButton } from "@/components/copy-button";
-import { EngineView } from "@/components/engine-view";
+import { RingView } from "@/components/ring-view";
 import { FillFields } from "@/components/fill-fields";
 import { Instruments } from "@/components/instruments";
 import { useOwnKey } from "@/components/own-key";
@@ -24,7 +24,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import type { PartId } from "@/lib/engine/accents";
+import { partPaint } from "@/lib/engine/accents";
+import { ringPartOf, type RingPartId } from "@/lib/engine/ring";
 import type { WrongSum } from "@/lib/engine/amounts";
 import { assemblePrompt, assembleSections } from "@/lib/engine/assemble";
 import { kindLabel, recommendTechniques } from "@/lib/engine/analyze";
@@ -53,7 +54,6 @@ import {
   writeLibrary,
 } from "@/lib/client-store";
 import { loadLibrary, upsertPrompt } from "@/lib/library";
-import { partPaint } from "@/lib/machine/parts";
 import { requestRun, runErrorText } from "@/lib/run";
 
 export function Studio() {
@@ -64,10 +64,9 @@ export function Studio() {
     getServerDraft,
   );
   const taskRef = useRef<HTMLTextAreaElement>(null);
-  const [hovered, setHovered] = useState<PartId | null>(null);
-  const [pinned, setPinned] = useState<PartId | null>(null);
+  const [hovered, setHovered] = useState<RingPartId | null>(null);
+  const [pinned, setPinned] = useState<RingPartId | null>(null);
   const active = hovered ?? pinned;
-  const [engineOn, setEngineOn] = useState(false);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState("");
   const [result, setResult] = useState<RunResult | null>(null);
@@ -135,7 +134,6 @@ export function Studio() {
       return;
     }
     setRunning(true);
-    setEngineOn(true);
     setRunError("");
     try {
       setResult(await requestRun(filledSpec(spec, values), filled));
@@ -190,17 +188,16 @@ export function Studio() {
         <p className="mt-3 text-base text-muted-foreground">{t.subline}</p>
       </div>
 
-      <div className="engine-room">
-        <EngineView
+      <div className="ring-room">
+        <RingView
           spec={spec}
-          states={states}
-          score={score.total}
-          on={engineOn}
+          score={score}
+          running={running}
           active={active}
           pinned={pinned}
           onHover={setHovered}
           onPin={setPinned}
-          onSwitch={setEngineOn}
+          onRepair={applyRepair}
         />
         <Instruments score={score} />
       </div>
@@ -333,7 +330,14 @@ export function Studio() {
               <div
                 key={section.id}
                 className="prompt-section"
-                data-active={active !== null && section.parts.includes(active)}
+                data-active={
+                  active !== null &&
+                  (section.id === "details"
+                    ? active === "context"
+                    : section.parts.some(
+                        (part) => (part === "task" ? "task" : ringPartOf(part)) === active,
+                      ))
+                }
                 style={
                   section.parts[0]
                     ? { ["--paint" as string]: partPaint(section.parts[0]) }
