@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -159,6 +160,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <SheetTitle>{t.product}</SheetTitle>
               </SheetHeader>
               <nav className="flex flex-col items-start gap-1 px-2 text-base">{nav}<IntegrationMenu onNavigate={() => setOpen(false)} /></nav>
+              <SheetFooter className="border-t border-[var(--border)]">
+                <a
+                  href="https://github.com/zenozgd4-ai/APA"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="nav-link justify-start"
+                >
+                  GitHub
+                </a>
+                <a
+                  href="https://registry.modelcontextprotocol.io/?q=io.github.zenozgd4-ai%2Fadvanced-prompt-engine"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="nav-link justify-start"
+                >
+                  MCP Registry
+                </a>
+              </SheetFooter>
             </SheetContent>
           </Sheet>
         </div>
