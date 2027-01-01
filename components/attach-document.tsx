@@ -94,7 +94,7 @@ export function AttachDocument() {
         disabled={busy}
         onClick={() => input.current?.click()}
       >
-        <FileUp aria-hidden="true" />
+        <FileUp className="icon" strokeWidth={1.5} aria-hidden="true" />
         {t.attach}
       </Button>
       <p className="text-sm text-muted-foreground">{t.attachNote}</p>
@@ -160,7 +160,7 @@ export function ReadLink({ doc }: { doc: SourceDoc }) {
         disabled={busy}
         onClick={read}
       >
-        <Link2 aria-hidden="true" />
+        <Link2 className="icon" strokeWidth={1.5} aria-hidden="true" />
         {busy ? t.attachReading : t.readLink}
       </Button>
       {problem ? (

@@ -1,5 +1,6 @@
 "use client";
 
+import { Check, Circle, TriangleAlert } from "lucide-react";
 import { useLocale } from "@/components/providers";
 import { partPaint, RING_PAINT } from "@/lib/engine/accents";
 import type { PartState } from "@/lib/engine/diagnose";
@@ -28,13 +29,14 @@ export function PartsTray({ spec, states, active, onActive, onToggle, onTask }: 
     off: t.stateOff,
   };
   const asWritten = sentAsWritten(spec);
-  const stateMark: Record<PartState, string> = {
-    working: "✓",
-    optional: "✓",
-    empty: "⚠",
-    needed: "⚠",
-    off: "○",
-  };
+  const stateMark = (state: PartState) =>
+    state === "working" || state === "optional" ? (
+      <Check className="icon" strokeWidth={1.5} aria-hidden="true" />
+    ) : state === "empty" || state === "needed" ? (
+      <TriangleAlert className="icon" strokeWidth={2} aria-hidden="true" />
+    ) : (
+      <Circle className="icon" strokeWidth={1.5} aria-hidden="true" />
+    );
   const shown = active ? RING_PARTS.find((part) => part.id === active) : null;
 
   return (
@@ -82,7 +84,7 @@ export function PartsTray({ spec, states, active, onActive, onToggle, onTask }: 
                     <span className="min-w-0">
                       <span className="part-name">{t.task}</span>
                       <span className="part-state">
-                        <span aria-hidden="true">{stateMark[states.task]}</span>
+                        {stateMark(states.task)}
                         {stateText[states.task]}
                       </span>
                     </span>
@@ -108,11 +110,9 @@ export function PartsTray({ spec, states, active, onActive, onToggle, onTask }: 
                       <span className="min-w-0">
                         <span className="part-name">{TECHNIQUE_MAP[id].name[locale]}</span>
                         <span className="part-state">
-                          <span aria-hidden="true">
-                            {asWritten && (id === "constraints" || id === "structured")
-                              ? "○"
-                              : stateMark[states[id]]}
-                          </span>
+                          {asWritten && (id === "constraints" || id === "structured")
+                            ? stateMark("off")
+                            : stateMark(states[id])}
                           {asWritten && (id === "constraints" || id === "structured")
                             ? t.stateWaiting
                             : stateText[states[id]]}

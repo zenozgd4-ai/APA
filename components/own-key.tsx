@@ -45,10 +45,10 @@ export function OwnKeyButton() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         render={
-          <Button variant={own ? "default" : "outline"} className="max-sm:size-11 max-sm:px-0" />
+          <Button variant="outline" className="max-sm:size-11 max-sm:px-0" />
         }
       >
-        <KeyRound aria-hidden="true" />
+        <KeyRound className="icon" strokeWidth={1.5} aria-hidden="true" />
         <span className="max-sm:sr-only">
           {own ? t.keyOf.replace("{service}", own.service) : t.keyButton}
         </span>

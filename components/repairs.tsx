@@ -37,7 +37,7 @@ export function Repairs({
       ) : (
         <ol className="mt-2 divide-y divide-input/50">
           {(all ? repairs : repairs.slice(0, FIRST)).map((repair) => (
-            <li key={repair.id} className="flex items-start justify-between gap-4 py-3">
+            <li key={repair.id} className="flex items-start justify-between gap-4 py-4">
               <div className="min-w-0">
                 <h3 className="font-semibold">{repair.title}</h3>
                 <p className="text-sm text-muted-foreground">{repair.hint}</p>
@@ -65,13 +65,13 @@ export function Repairs({
       ) : null}
       {passed.length > 0 ? (
         <details className="mt-4 text-sm">
-          <summary className="cursor-pointer py-1 font-semibold">
+          <summary className="flex min-h-11 cursor-pointer items-center font-semibold">
             {t.repairsPassed.replace("{n}", String(passed.length))}
           </summary>
           <ul className="mt-2 grid gap-1.5">
             {passed.map((check) => (
               <li key={check.id} className="flex gap-2">
-                <Check className="mt-0.5 size-4 shrink-0" strokeWidth={3} aria-hidden="true" />
+                <Check className="icon" strokeWidth={1.5} aria-hidden="true" />
                 {check.label}
               </li>
             ))}

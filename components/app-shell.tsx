@@ -72,10 +72,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-full flex-col">
-      <header className="mx-auto flex h-18 w-full max-w-[1440px] items-center justify-between gap-3 px-4 md:px-8">
-        <Link href="/" className="flex min-h-11 min-w-0 items-center gap-3">
+      <header className="mx-auto flex h-18 w-full max-w-[1440px] items-center justify-between gap-4 px-[var(--screen-margin)]">
+        <Link href="/" className="flex min-h-11 min-w-0 items-center gap-2">
           <Mark />
-          <span className="text-[0.9375rem] leading-tight font-semibold [font-stretch:112%] sm:text-lg">{t.product}</span>
+          <span className="type-body font-semibold sm:text-xl">{t.product}</span>
         </Link>
         <nav className="hidden lg:flex">{nav}</nav>
         <div className="flex items-center gap-2">
@@ -96,19 +96,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <SheetTrigger
               render={<Button variant="outline" size="icon" className="lg:hidden" />}
             >
-              <Menu />
+              <Menu className="icon" strokeWidth={1.5} aria-hidden="true" />
               <span className="sr-only">{t.menu}</span>
             </SheetTrigger>
             <SheetContent side="left" closeLabel={t.close}>
               <SheetHeader>
                 <SheetTitle>{t.product}</SheetTitle>
               </SheetHeader>
-              <nav className="flex flex-col items-start gap-1 px-2 text-base">{nav}</nav>
+              <nav className="flex flex-col items-start gap-2 px-4 text-base">{nav}</nav>
             </SheetContent>
           </Sheet>
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-4 pb-16 md:px-8">
+      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col px-[var(--screen-margin)] pb-16">
         {children}
       </main>
     </div>

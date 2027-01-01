@@ -182,10 +182,10 @@ export function Studio() {
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <div className="max-w-3xl pt-4">
+    <div className="flex min-w-0 flex-col gap-8">
+      <div className="max-w-3xl pt-8">
         <h1 className="display-title">{t.headline}</h1>
-        <p className="mt-3 text-base text-muted-foreground">{t.subline}</p>
+        <p className="type-body mt-2 text-muted-foreground">{t.subline}</p>
       </div>
 
       <div className="ring-room">
@@ -199,26 +199,11 @@ export function Studio() {
           onPin={setPinned}
           onRepair={applyRepair}
         />
-        <Instruments score={score} />
       </div>
 
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <Repairs score={score} onRepair={applyRepair} />
-        <PartsTray
-          spec={spec}
-          states={states}
-          active={active}
-          onActive={setHovered}
-          onToggle={(id) => writeDraft(toggleTechnique(spec, id, !spec.techniques.includes(id)))}
-          onTask={() => taskRef.current?.focus()}
-        />
-      </div>
-
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div className="grid min-w-0 gap-8">
-          <div className="grid gap-3">
+          <section aria-labelledby="task-title" className="grid gap-4">
             <div className="flex items-baseline justify-between gap-3">
-              <h2 className="panel-title">
+              <h2 id="task-title" className="panel-title">
                 <label htmlFor="task">{t.task}</label>
               </h2>
               <span className="text-sm text-muted-foreground">
@@ -235,8 +220,12 @@ export function Studio() {
             />
             <QuickQuestions spec={spec} onAnswer={(details) => update("details", details)} />
             <FillFields page="studio" spec={spec} onChange={writeDraft} />
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="start" size="lg" onClick={run} disabled={running || reading}>
+                {running ? t.running : reading ? t.runWaits : t.run}
+              </Button>
               <Button
+                variant="outline"
                 onClick={() => {
                   const optimized = optimizeSpec(spec);
                   writeDraft({ ...optimized, task: rewriteTask(optimized) });
@@ -266,47 +255,8 @@ export function Studio() {
               ) : null}
             </div>
             <AttachDocument />
-          </div>
+          </section>
 
-          <div>
-            <h2 className="panel-title">{t.startSample}</h2>
-            <ul className="mt-2 divide-y divide-input/50">
-              {SAMPLE_TASKS.map((sample) => (
-                <li key={sample.id}>
-                  <button
-                    type="button"
-                    onClick={() => writeDraft(sample.spec(locale))}
-                    className="w-full py-2.5 text-start text-sm hover:bg-muted focus-visible:outline-3 focus-visible:outline-ring"
-                  >
-                    <span className="font-semibold">{sample.title[locale]}</span>
-                    <span className="block text-muted-foreground">{sample.blurb[locale]}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <TechniqueSettings spec={spec} update={update} />
-        </div>
-
-        <div className="grid min-w-0 gap-4">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 className="panel-title">{t.assembled}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {t.promptNote} {filled.length.toLocaleString(locale)} {t.characters}.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <CopyButton text={filled} />
-              <Button variant="outline" onClick={() => setSaveOpen(true)}>
-                {t.save}
-              </Button>
-              <Button variant="start" onClick={run} disabled={running || reading}>
-                {running ? t.running : reading ? t.runWaits : t.run}
-              </Button>
-            </div>
-          </div>
           {runError ? (
             <p role="alert" className="text-sm font-medium text-destructive">
               {runError}
@@ -325,6 +275,59 @@ export function Studio() {
             </p>
           )}
 
+
+      <Instruments score={score} />
+
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <Repairs score={score} onRepair={applyRepair} />
+        <PartsTray
+          spec={spec}
+          states={states}
+          active={active}
+          onActive={setHovered}
+          onToggle={(id) => writeDraft(toggleTechnique(spec, id, !spec.techniques.includes(id)))}
+          onTask={() => taskRef.current?.focus()}
+        />
+      </div>
+
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div className="grid min-w-0 gap-8">
+          <TechniqueSettings spec={spec} update={update} />
+          <details>
+            <summary className="panel-title flex min-h-11 cursor-pointer items-center">{t.startSample}</summary>
+            <ul className="mt-2 divide-y divide-input/50">
+              {SAMPLE_TASKS.map((sample) => (
+                <li key={sample.id}>
+                  <button
+                    type="button"
+                    onClick={() => writeDraft(sample.spec(locale))}
+                    className="min-h-11 w-full py-2 text-start text-sm hover:bg-muted focus-visible:outline-3 focus-visible:outline-ring"
+                  >
+                    <span className="font-semibold">{sample.title[locale]}</span>
+                    <span className="block text-muted-foreground">{sample.blurb[locale]}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+
+        </div>
+
+        <div className="grid min-w-0 gap-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="panel-title">{t.assembled}</h2>
+              <p className="type-caption mt-2 text-muted-foreground">
+                {t.promptNote} {filled.length.toLocaleString(locale)} {t.characters}.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <CopyButton text={filled} />
+              <Button variant="outline" onClick={() => setSaveOpen(true)}>
+                {t.save}
+              </Button>
+            </div>
+          </div>
           <div className="prompt-sheet" tabIndex={0} role="region" aria-label={t.assembled}>
             {sections.map((section) => (
               <div
