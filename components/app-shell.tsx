@@ -59,7 +59,7 @@ function IntegrationMenu({ onNavigate }: { onNavigate?: () => void }) {
         className="nav-link"
         aria-expanded={open}
         aria-haspopup="menu"
-        aria-current={pathname === "/mcp" || pathname === "/api-docs" ? "page" : undefined}
+        aria-current={pathname === "/mcp" || pathname === "/api-docs" || pathname === "/skill" ? "page" : undefined}
         onClick={() => setOpen((value) => !value)}
       >
         {t.integration}
@@ -88,9 +88,15 @@ function IntegrationMenu({ onNavigate }: { onNavigate?: () => void }) {
           >
             API
           </Link>
-          <button type="button" role="menuitem" disabled className="nav-link justify-between opacity-50">
-            <span>Skill</span><span className="text-xs">{t.comingSoon}</span>
-          </button>
+          <Link
+            href="/skill"
+            role="menuitem"
+            className="nav-link justify-start"
+            aria-current={pathname === "/skill" ? "page" : undefined}
+            onClick={() => { setOpen(false); onNavigate?.(); }}
+          >
+            Skill
+          </Link>
         </div>
       ) : null}
     </div>
