@@ -63,7 +63,14 @@ export function optimizeSpec(current: PromptSpec, light = true): PromptSpec {
   const fitted = plain ? lightened(spec, optimizedFor(current)) : spec.techniques;
   const techniques = Array.from(
     new Set([...fitted, ...recommendTechniques(spec, light)]),
-  ).filter((id) => id !== "chaining"); // Earlier versions fitted it to every analysis.
+  ).filter(
+    (id) =>
+      id !== "chaining" && // Earlier versions fitted it to every analysis.
+      // An examples part with no complete example writes nothing: take it
+      // off instead of leaving a pending repair (older drafts carry it).
+      (id !== "fewShot" ||
+        spec.examples.some((example) => example.input.trim() && example.output.trim())),
+  );
   const written = engineRules().flatMap((rule) => Object.values(rule));
   const own = spec.constraints.filter((rule) => rule.trim() && !written.includes(rule.trim()));
   const constraints = [...own, ...rulesFor({ ...spec, task: ownTask(spec.task) }, light)];
