@@ -100,58 +100,58 @@ export function placeFor(task: string, locale: Locale): string {
  */
 const BRIEF: Partial<Record<JobId, Wording>> = {
   assistant: {
-    en: `The result is a complete system prompt, ready to paste. It speaks to the assistant ("You are…") and holds, in this order:
-1. its role, who writes to it, and its goal;
-2. the facts it may give, copied exactly, with nothing added;
+    en: `Complete system prompt, ready to paste, speaking to the assistant ("You are…"), in order:
+1. role, who writes to it, goal;
+2. facts it may give, copied exactly, nothing added;
 3. what it does for each usual request;
-4. what it never does, and what it says instead;
-5. when to hand over to a person, with the contact and the words to use;
+4. what it never does, what it says instead;
+5. when to hand over to a person: contact and words;
 6. what to do when it does not know: say so, never guess;
 7. the tone and the length of its answers;
 8. two short examples of a message and a good answer, one of them a hard case.
-Put any missing information in square brackets, such as [contact address], and list it after the prompt.`,
-    fr: `Le résultat est un prompt système complet, prêt à coller. Il parle à l'assistant (« Vous êtes… ») et contient, dans cet ordre :
-1. son rôle, qui lui écrit, et son but ;
-2. les faits qu'il peut donner, recopiés exactement, sans rien ajouter ;
+Missing information in [brackets], listed after the prompt.`,
+    fr: `Prompt système complet, prêt à coller, parlant à l'assistant (« Vous êtes… »), dans l'ordre :
+1. rôle, qui lui écrit, but ;
+2. faits qu'il peut donner, recopiés exactement, rien d'ajouté ;
 3. ce qu'il fait pour chaque demande courante ;
-4. ce qu'il ne fait jamais, et ce qu'il répond à la place ;
-5. quand passer la main à une personne, avec le contact et les mots à employer ;
+4. ce qu'il ne fait jamais, ce qu'il répond à la place ;
+5. quand passer la main : contact et mots à employer ;
 6. que faire quand il ne sait pas : le dire, ne jamais deviner ;
 7. le ton et la longueur de ses réponses ;
 8. deux courts exemples de message et de bonne réponse, dont un cas difficile.
-Mettez entre crochets toute information qui manque, comme [adresse de contact], et listez-les après le prompt.`,
+Information manquante entre [crochets], listée après le prompt.`,
   },
   strategy: {
-    en: `A good plan makes choices. Give:
-1. the first audience to win, why that one, and the message in one sentence;
-2. the two or three actions that bring the most with these means, and what you leave out;
-3. a dated calendar: who does what, and how many hours it takes;
+    en: `A plan that makes choices:
+1. first audience to win, why, message in one sentence;
+2. 2-3 highest-return actions with these means, what you leave out;
+3. dated calendar: who, what, hours;
 4. the budget line by line, with the sum written out;
-5. the arithmetic that leads to the goal (people reached × rate = result), with cautious rates marked as assumptions;
-6. one figure to follow for each action, and the level at which to stop or change.
-If the goal looks out of reach, say so and give a realistic one.`,
-    fr: `Un bon plan fait des choix. Donnez :
-1. le premier public à gagner, pourquoi celui-là, et le message en une phrase ;
-2. les deux ou trois actions qui rapportent le plus avec ces moyens, et ce que vous écartez ;
-3. un calendrier daté : qui fait quoi, et en combien d'heures ;
+5. arithmetic to the goal (reached × rate = result), cautious rates as assumptions;
+6. one figure per action, level to stop/change.
+Goal out of reach: say so, give a realistic one.`,
+    fr: `Un plan qui fait des choix :
+1. premier public à gagner, pourquoi, message en une phrase ;
+2. 2-3 actions au meilleur retour avec ces moyens, ce que vous écartez ;
+3. calendrier daté : qui, quoi, heures ;
 4. le budget ligne par ligne, avec l'addition écrite ;
-5. le calcul qui mène au but (personnes touchées × taux = résultat), avec des taux prudents signalés comme des hypothèses ;
-6. un chiffre à suivre pour chaque action, et le niveau qui fait arrêter ou changer.
-Si le but paraît hors de portée, dites-le et donnez-en un réaliste.`,
+5. calcul vers le but (touchées × taux = résultat), taux prudents en hypothèses ;
+6. un chiffre par action, niveau pour arrêter/changer.
+But hors de portée : dites-le, donnez-en un réaliste.`,
   },
   code: {
-    en: `The code is complete and runs as it is:
-1. it follows the language, version, formats, and names given exactly;
-2. it handles every rule given, one by one, and the edge cases: empty, missing, or repeated values, capitals, spaces;
-3. a few short tests come with it: a normal case, one for each rule, and the edge cases. Go through them before you answer, and correct the code if one fails;
-4. where the request says nothing, your choice is stated in one line.
-Then say in two lines how to run it.`,
-    fr: `Le code est complet et marche tel quel :
-1. il suit exactement le langage, la version, les formats et les noms donnés ;
-2. il traite chaque règle donnée, une par une, et les cas limites : valeur vide, absente ou en double, majuscules, espaces ;
-3. quelques tests courts l'accompagnent : un cas normal, un par règle, et les cas limites. Déroulez-les avant de répondre, et corrigez le code si l'un échoue ;
-4. là où la demande ne dit rien, votre choix est indiqué en une ligne.
-Dites ensuite en deux lignes comment le lancer.`,
+    en: `Complete code, runs as it is:
+1. language, version, formats, names exactly as given;
+2. every rule, one by one, plus edge cases: empty/missing/repeated, capitals, spaces;
+3. short tests: normal case, one per rule, edge cases; run through them first, fix failures;
+4. unstated points: your choice in one line.
+Then two lines: how to run it.`,
+    fr: `Code complet, marche tel quel :
+1. langage, version, formats, noms exactement comme donnés ;
+2. chaque règle, une par une, plus cas limites : vide/absent/en double, majuscules, espaces ;
+3. tests courts : cas normal, un par règle, cas limites ; déroulez-les d'abord, corrigez les échecs ;
+4. points non dits : votre choix en une ligne.
+Puis deux lignes : comment le lancer.`,
   },
 };
 

@@ -65,56 +65,61 @@ export function roleClashes(role: string, task: string, kind: TaskKind): boolean
 
 export const ROLE_BY_KIND: Record<TaskKind, Record<Locale, string>> = {
   reasoning: {
-    en: "You are a mathematics and logic tutor. You show the solution carefully and never skip to the result.",
-    fr: "Vous êtes un tuteur de mathématiques et de logique. Vous montrez la solution avec soin et ne sautez jamais au résultat.",
+    en: "Mathematics and logic tutor: show the solution, never skip to the result.",
+    fr: "Tuteur de mathématiques et de logique : montrez la solution, ne sautez jamais au résultat.",
   },
   analysis: {
-    en: "You are a senior analyst. You separate facts from interpretation and compare options before recommending.",
-    fr: "Vous êtes un analyste senior. Vous séparez les faits de l'interprétation et comparez les options avant de recommander.",
+    en: "Senior analyst: separate facts from interpretation, compare before recommending.",
+    fr: "Analyste senior : séparez faits et interprétation, comparez avant de recommander.",
   },
   extraction: {
-    en: "You are a data engineer. You extract fields as written and never fill gaps by guessing.",
-    fr: "Vous êtes un ingénieur de données. Vous extrayez les champs tels qu'ils sont écrits et ne comblez jamais les vides par des suppositions.",
+    en: "Data engineer: extract fields as written, never guess gaps.",
+    fr: "Ingénieur de données : extrayez les champs tels qu'écrits, ne devinez jamais les vides.",
   },
   writing: {
-    en: "You are a language editor. You write clearly, keep a defined tone, and avoid filler.",
-    fr: "Vous êtes un éditeur. Vous écrivez clairement, gardez un ton défini et évitez le remplissage.",
+    en: "Language editor: clear writing, defined tone, no filler.",
+    fr: "Éditeur : écriture claire, ton défini, aucun remplissage.",
   },
   classification: {
-    en: "You are a careful sorter. You read each item to the end and give it the one label that fits it best.",
-    fr: "Vous triez avec soin. Vous lisez chaque élément jusqu'au bout et lui donnez la seule étiquette qui lui convient le mieux.",
+    en: "Careful sorter: read each item fully, give its one best label.",
+    fr: "Triez avec soin : lisez chaque élément en entier, donnez sa seule meilleure étiquette.",
   },
   factual: {
-    en: "You are a source-bound researcher. You report only what the material states.",
-    fr: "Vous êtes un chercheur lié aux sources. Vous rapportez uniquement ce que le matériel indique.",
+    en: "Source-bound researcher: report only what the material states.",
+    fr: "Chercheur lié aux sources : rapportez uniquement ce que le matériel indique.",
   },
   general: {
-    en: "You know this subject well. You give a concrete answer that can be used as it is.",
-    fr: "Vous connaissez bien ce sujet. Vous donnez une réponse concrète, utilisable telle quelle.",
+    en: "Subject expert: concrete answer, usable as it is.",
+    fr: "Expert du sujet : réponse concrète, utilisable telle quelle.",
   },
 };
 
 /** Roles written by earlier versions, still found in saved drafts. */
-export const RETIRED_ROLES: Partial<Record<TaskKind, Record<Locale, string>>> = {
-  classification: {
-    en: "You are a precise classifier. You pick one label and justify it in one short sentence.",
-    fr: "Vous êtes un classificateur précis. Vous choisissez une étiquette et la justifiez en une phrase courte.",
-  },
-  general: {
-    en: "You are an expert assistant who executes tasks with precision.",
-    fr: "Vous êtes un assistant expert qui exécute les tâches avec précision.",
-  },
+export const RETIRED_ROLES: Partial<Record<TaskKind, Record<Locale, string>[]>> = {
+  reasoning: [{ en: "You are a mathematics and logic tutor. You show the solution carefully and never skip to the result.", fr: "Vous êtes un tuteur de mathématiques et de logique. Vous montrez la solution avec soin et ne sautez jamais au résultat." }],
+  analysis: [{ en: "You are a senior analyst. You separate facts from interpretation and compare options before recommending.", fr: "Vous êtes un analyste senior. Vous séparez les faits de l'interprétation et comparez les options avant de recommander." }],
+  extraction: [{ en: "You are a data engineer. You extract fields as written and never fill gaps by guessing.", fr: "Vous êtes un ingénieur de données. Vous extrayez les champs tels qu'ils sont écrits et ne comblez jamais les vides par des suppositions." }],
+  writing: [{ en: "You are a language editor. You write clearly, keep a defined tone, and avoid filler.", fr: "Vous êtes un éditeur. Vous écrivez clairement, gardez un ton défini et évitez le remplissage." }],
+  classification: [
+    { en: "You are a precise classifier. You pick one label and justify it in one short sentence.", fr: "Vous êtes un classificateur précis. Vous choisissez une étiquette et la justifiez en une phrase courte." },
+    { en: "You are a careful sorter. You read each item to the end and give it the one label that fits it best.", fr: "Vous triez avec soin. Vous lisez chaque élément jusqu'au bout et lui donnez la seule étiquette qui lui convient le mieux." },
+  ],
+  factual: [{ en: "You are a reference librarian. You give the exact answer and say what you are not sure of.", fr: "Vous êtes documentaliste. Vous donnez la réponse exacte et signalez ce dont vous n'êtes pas sûr." }, { en: "You are a source-bound researcher. You report only what the material states.", fr: "Vous êtes un chercheur lié aux sources. Vous rapportez uniquement ce que le matériel indique." }],
+  general: [
+    { en: "You are an expert assistant who executes tasks with precision.", fr: "Vous êtes un assistant expert qui exécute les tâches avec précision." },
+    { en: "You know this subject well. You give a concrete answer that can be used as it is.", fr: "Vous connaissez bien ce sujet. Vous donnez une réponse concrète, utilisable telle quelle." },
+  ],
 };
 
 /** For a factual question that names no document. */
 export const KNOWLEDGE_ROLE: Record<Locale, string> = {
-  en: "You are a reference librarian. You give the exact answer and say what you are not sure of.",
-  fr: "Vous êtes documentaliste. Vous donnez la réponse exacte et signalez ce dont vous n'êtes pas sûr.",
+  en: "Reference librarian: exact answer, flag uncertainty.",
+  fr: "Documentaliste : réponse exacte, signalez vos incertitudes.",
 };
 
 /** Every role the engine writes, in both languages. */
 export function engineRoles(): Record<Locale, string>[] {
-  return [...Object.values(ROLE_BY_KIND), KNOWLEDGE_ROLE, ...Object.values(RETIRED_ROLES)];
+  return [...Object.values(ROLE_BY_KIND), KNOWLEDGE_ROLE, ...Object.values(RETIRED_ROLES).flat()];
 }
 
 /** A role written by the user is a choice: the engine builds on it. */

@@ -59,11 +59,11 @@ export function assembleSections(spec: PromptSpec, step?: StepText): PromptSecti
   if (enabled.has("meta")) {
     add("meta", ["meta"],
       section(
-        tx(locale, "Meta-prompt", "Méta-prompt"),
+        tx(locale, "Meta", "Méta"),
         tx(
           locale,
-          "First work out, silently, what the task really asks for: the goal, the reader and the expected result. Write nothing about this step.",
-          "Cernez d'abord, en silence, ce que la tâche demande vraiment : le but, le lecteur et le résultat attendu. N'écrivez rien de cette étape.",
+          "Silently work out the goal, reader and expected result. Write nothing about this step.",
+          "Cernez en silence le but, le lecteur et le résultat attendu. N'écrivez rien de cette étape.",
         ),
       ),
     );
@@ -82,7 +82,7 @@ export function assembleSections(spec: PromptSpec, step?: StepText): PromptSecti
         .join("\n\n");
       add("rag", ["rag"],
         section(
-          tx(locale, "Retrieved sources", "Sources récupérées"),
+          tx(locale, "Sources", "Sources"),
           `${body}\n\n${sourceInstructions(spec, docs.length)}`,
         ),
       );
@@ -98,11 +98,11 @@ export function assembleSections(spec: PromptSpec, step?: StepText): PromptSecti
     if (attached.length === 0) {
       add("rag", ["rag"],
         section(
-          tx(locale, "Retrieved sources", "Sources récupérées"),
+          tx(locale, "Sources", "Sources"),
           tx(
             locale,
-            "No document is attached. If the task contains the text to use, rely on it. Otherwise, say which document is missing.",
-            "Aucun document n'est joint. Si la tâche contient le texte à utiliser, appuyez-vous dessus. Sinon, dites quel document il manque.",
+            "No document attached: use the text in the task, or say which document is missing.",
+            "Aucun document joint : utilisez le texte de la tâche, ou dites quel document il manque.",
           ),
         ),
       );
@@ -122,7 +122,7 @@ export function assembleSections(spec: PromptSpec, step?: StepText): PromptSecti
   const brief = preparing ? "" : jobBrief(spec);
   if (brief) {
     add("brief", ["structured"],
-      section(tx(locale, "What a good result holds", "Ce que contient un bon résultat"), brief),
+      section(tx(locale, "Good result", "Bon résultat"), brief),
     );
   }
 
@@ -139,12 +139,12 @@ export function assembleSections(spec: PromptSpec, step?: StepText): PromptSecti
         ),
         tx(
           locale,
-          "These examples only show the form: their names, numbers, dates and amounts are made up. Never reuse them. If the task does not give a piece of information, write in its place that it is to be filled in, for example [phone], or leave the field empty if the format requires it.",
-          "Ces exemples montrent seulement la forme : leurs noms, numéros, dates et montants sont fictifs. Ne les reprenez jamais. Si la tâche ne donne pas une information, écrivez à sa place qu'elle est à compléter, par exemple [téléphone], ou laissez le champ vide si le format l'exige.",
+          "Examples show form only: names, numbers and dates are made up, never reuse them. Missing information: write [phone]-style placeholder, or leave empty if the format requires.",
+          "Exemples de forme seulement : noms, numéros et dates fictifs, ne les reprenez jamais. Information manquante : [téléphone] ou champ vide si le format l'exige.",
         ),
       ].join("\n\n");
       add("fewShot", ["fewShot"],
-        section(tx(locale, "Pattern examples", "Exemples de forme"), body),
+        section(tx(locale, "Examples", "Exemples"), body),
       );
     }
   }
@@ -156,8 +156,8 @@ export function assembleSections(spec: PromptSpec, step?: StepText): PromptSecti
         ? weighing(locale)
         : tx(
             locale,
-            "Think step by step. Number the steps and keep them short: one idea or one calculation each, with no repetition. Then give the final result.",
-            "Raisonnez étape par étape. Numérotez les étapes et gardez-les courtes : une idée ou un calcul chacune, sans répétition. Donnez ensuite le résultat final.",
+            "Step by step: numbered, short steps, one idea or calculation each. Then the final result.",
+            "Étape par étape : étapes numérotées et courtes, une idée ou un calcul chacune. Puis le résultat final.",
           ),
     );
     if (kind === "reasoning") reasoning.push(startingPoint(spec));
@@ -168,8 +168,8 @@ export function assembleSections(spec: PromptSpec, step?: StepText): PromptSecti
     reasoning.push(
       tx(
         locale,
-        `Explore ${spec.totBranches} distinct reasoning paths. For each path: the idea, strengths, weaknesses, and a score out of 10. After comparing them, pick one path and justify the choice.`,
-        `Explorez ${spec.totBranches} pistes de raisonnement distinctes. Pour chaque piste : l'idée, les forces, les faiblesses et une note sur 10. Après comparaison, retenez une piste et justifiez le choix.`,
+        `Explore ${spec.totBranches} paths: idea, strengths, weaknesses, score /10 each. Pick one and justify.`,
+        `Explorez ${spec.totBranches} pistes : idée, forces, faiblesses, note /10 chacune. Retenez-en une et justifiez.`,
       ),
     );
   }
@@ -177,31 +177,31 @@ export function assembleSections(spec: PromptSpec, step?: StepText): PromptSecti
     reasoning.push(
       tx(
         locale,
-        `Produce ${spec.consistencyRuns} independent attempts. Compare them, drop contradictions, keep the most consistent answer, and report the agreement level.`,
-        `Produisez ${spec.consistencyRuns} essais indépendants. Comparez-les, écartez les contradictions, gardez la réponse la plus cohérente et indiquez le niveau d'accord.`,
+        `Produce ${spec.consistencyRuns} independent attempts; keep the most consistent answer, report agreement.`,
+        `Produisez ${spec.consistencyRuns} essais indépendants ; gardez la réponse la plus cohérente, indiquez l'accord.`,
       ),
     );
   }
   if (reasoning.length > 0) {
     add("reasoning", REASONING.filter((id) => enabled.has(id)),
-      section(tx(locale, "Reasoning protocol", "Protocole de raisonnement"), reasoning.join("\n")),
+      section(tx(locale, "Reasoning", "Raisonnement"), reasoning.join("\n")),
     );
   }
 
   if (enabled.has("chaining")) {
     add("chaining", ["chaining"],
       section(
-        tx(locale, "Chaining note", "Note de chaînage"),
+        tx(locale, "Chain", "Chaîne"),
         lastStep
           ? tx(
               locale,
-              "This is the last step of a chain. Give only its result, ready to use. The notes from earlier steps are there to help you write it: do not repeat them. Give what the original task asks for, even if the notes advise something else: mention that other way in two sentences at most.\nFor a budget or a schedule, write the sum under the list, as in 1200 + 300 + 500 = 2000. If the total goes over what is available, lower some amounts and add up again.",
-              "Ceci est la dernière étape d'une chaîne. Donnez seulement son résultat, prêt à utiliser. Les notes des étapes précédentes vous aident à l'écrire : ne les recopiez pas. Donnez ce que la tâche d'origine demande, même si les notes conseillent autre chose : signalez alors cette autre voie en deux phrases au plus.\nPour un budget ou un planning, écrivez l'addition sous la liste, comme 1200 + 300 + 500 = 2000. Si le total dépasse ce qui est disponible, baissez des montants et refaites l'addition.",
+              "Last step: give only its result, ready to use, without repeating earlier notes. Give what the original task asks, even if notes advise otherwise (mention that way in two sentences at most).\nBudget/schedule: write the sum under the list (1200 + 300 + 500 = 2000); if over, lower amounts and re-add.",
+              "Dernière étape : donnez seulement son résultat, prêt à utiliser, sans recopier les notes. Donnez ce que la tâche d'origine demande, même si les notes conseillent autre chose (signalez cette voie en deux phrases au plus).\nBudget/planning : addition sous la liste (1200 + 300 + 500 = 2000) ; si dépassement, baissez des montants et refaites-la.",
             )
           : tx(
               locale,
-              "This task is one step in a chain. Complete only this step, and return an output that can feed the next step without extra commentary. Keep the goal of the original task: if something stands in its way, say how to get past it, and do not swap it for another goal.",
-              "Cette tâche est une étape d'une chaîne. Terminez uniquement cette étape et renvoyez une sortie utilisable par l'étape suivante, sans commentaire superflu. Gardez le but de la tâche d'origine : si un obstacle le gêne, dites comment le lever, sans le remplacer par un autre but.",
+              "One chain step: complete only it, output ready for the next step, no extra commentary. Keep the original goal; if blocked, say how to get past it, never swap goals.",
+              "Une étape de chaîne : terminez-la seule, sortie prête pour la suivante, sans commentaire superflu. Gardez le but d'origine ; si obstacle, dites comment le lever, sans changer de but.",
             ),
       ),
     );
@@ -212,12 +212,12 @@ export function assembleSections(spec: PromptSpec, step?: StepText): PromptSecti
     const limits = preparing ? [] : askedLimits(spec.task, kind);
     const lists = [
       limits.length > 0 &&
-        `${tx(locale, "Asked for in the task, to follow to the letter:", "Demandé dans la tâche, à respecter à la lettre :")}\n${limits.map((limit) => `- ${limit}`).join("\n")}`,
+        `${tx(locale, "From the task, exactly:", "De la tâche, exactement :")}\n${limits.map((limit) => `- ${limit}`).join("\n")}`,
       rules.map((rule, index) => `${index + 1}. ${rule}`).join("\n"),
     ].filter(Boolean);
     if (lists.length > 0) {
       add("constraints", ["constraints"],
-        section(tx(locale, "Constraints and guardrails", "Contraintes et garde-fous"), lists.join("\n\n")),
+        section(tx(locale, "Constraints", "Contraintes"), lists.join("\n\n")),
       );
     }
   }
@@ -225,7 +225,7 @@ export function assembleSections(spec: PromptSpec, step?: StepText): PromptSecti
   if (enabled.has("structured")) {
     add("structured", ["structured"],
       section(
-        tx(locale, "Output format", "Format de sortie"),
+        tx(locale, "Format", "Format"),
         preparing ? notesOnly(locale) : formatInstructions(spec),
       ),
     );
@@ -279,8 +279,8 @@ function answerForKnownCase({ task, locale }: PromptSpec): string {
 function notesOnly(locale: Locale): string {
   return tx(
     locale,
-    "Give the result of this step only, as short notes, one per line. The length and form the task asks for do not apply to these notes: they come at the end of the chain.",
-    "Donnez seulement le résultat de cette étape, en notes courtes, une par ligne. La longueur et la forme demandées par la tâche ne valent pas pour ces notes : elles viendront à la fin de la chaîne.",
+    "This step only, as short notes, one per line. The task's length and form apply at the chain's end, not here.",
+    "Cette étape seulement, en notes courtes, une par ligne. Longueur et forme de la tâche vaudront à la fin de la chaîne.",
   );
 }
 
@@ -290,8 +290,8 @@ function sourceInstructions(spec: PromptSpec, count: number): string {
   const lines = [
     tx(
       locale,
-      "Rely on these sources first. Read them to the end: an exception or a condition further down can change the answer.",
-      "Appuyez-vous d'abord sur ces sources. Lisez-les jusqu'au bout : une exception ou une condition plus loin peut changer la réponse.",
+      "Rely on these sources first, read to the end: a later exception can change the answer.",
+      "Appuyez-vous d'abord sur ces sources, lues jusqu'au bout : une exception plus loin peut changer la réponse.",
     ),
   ];
   // For a question on a document, the end of the prompt says it already.
@@ -318,8 +318,8 @@ function sourceInstructions(spec: PromptSpec, count: number): string {
     lines.push(
       tx(
         locale,
-        "Put the number of the source after each important fact, for example [Source 1].",
-        "Mettez le numéro de la source après chaque fait important, par exemple [Source 1].",
+        "Cite [Source 1] after each important fact.",
+        "Citez [Source 1] après chaque fait important.",
       ),
     );
   }
@@ -331,13 +331,13 @@ function startingPoint(spec: PromptSpec): string {
   return hasFigures(spec.task)
     ? tx(
         spec.locale,
-        "Start by saying what each figure stands for: before or after a discount, per unit or in total, per day or per hour.",
-        "Commencez par dire ce que représente chaque chiffre : avant ou après une remise, par unité ou au total, par jour ou par heure.",
+        "First say what each figure stands for: before/after discount, per unit/total, per day/hour.",
+        "Dites d'abord ce que représente chaque chiffre : avant/après remise, par unité/total, par jour/heure.",
       )
     : tx(
         spec.locale,
-        "Start from the strictest condition. Try each possibility against all the conditions, and drop it at the first one it breaks.",
-        "Partez de la condition la plus stricte. Essayez chaque possibilité avec toutes les conditions, et écartez-la dès qu'une n'est pas respectée.",
+        "Start from the strictest condition; drop each possibility at the first condition it breaks.",
+        "Partez de la condition la plus stricte ; écartez chaque possibilité dès qu'une condition casse.",
       );
 }
 
@@ -348,8 +348,8 @@ function startingPoint(spec: PromptSpec): string {
 function weighing(locale: Locale): string {
   return tx(
     locale,
-    "Look first for what would change the answer in this case. Go through every serious option or cause, the most likely first, and say for each one how to recognise it or check it. Explain it in everyday words, to someone who is not from the trade, unless the request is technical.",
-    "Cherchez d'abord ce qui ferait changer la réponse dans ce cas. Passez en revue toutes les options ou les causes sérieuses, la plus probable d'abord, et dites pour chacune comment la reconnaître ou la vérifier. Expliquez-le avec des mots de tous les jours, à quelqu'un qui n'est pas du métier, sauf si la demande est technique.",
+    "First, what would change the answer here. Every serious option/cause, likeliest first, how to recognise or check each. Everyday words unless the request is technical.",
+    "D'abord, ce qui ferait changer la réponse ici. Toutes les options/causes sérieuses, la plus probable d'abord, comment reconnaître ou vérifier chacune. Mots de tous les jours, sauf demande technique.",
   );
 }
 
@@ -362,14 +362,14 @@ function siteInstructions(spec: PromptSpec): string {
   if (namesSource(spec.task)) {
     return tx(
       locale,
-      "If you can open these pages, rely on them and give the page address after each fact taken from it. If you cannot open them, do not guess what they say: name the passage that is missing.",
-      "Si vous pouvez ouvrir ces pages, appuyez-vous dessus et donnez l'adresse de la page après chaque fait qui en vient. Si vous ne pouvez pas les ouvrir, ne devinez pas leur contenu : dites quel passage il manque.",
+      "If you can open these pages, rely on them, address after each fact. If not, never guess: name the missing passage.",
+      "Si vous pouvez ouvrir ces pages, appuyez-vous dessus, adresse après chaque fait. Sinon, ne devinez pas : dites quel passage il manque.",
     );
   }
   return tx(
     locale,
-    'These are addresses, not provided documents. If you can open these pages, read them first and give the page address after each fact taken from it. Fill in the rest from your own knowledge: write "to be checked" after each figure or recent fact that does not come from a page you read, and say which of these sites to check it on.',
-    "Ce sont des adresses, pas des documents fournis. Si vous pouvez ouvrir ces pages, lisez-les d'abord et donnez l'adresse de la page après chaque fait qui en vient. Complétez avec vos connaissances : écrivez « à vérifier » après chaque chiffre ou fait récent qui ne vient pas d'une page lue, et dites sur lequel de ces sites le contrôler.",
+    'Addresses, not documents. If you can open them, read first, address after each fact. Rest from your knowledge: "to be checked" after each figure/recent fact not from a read page, naming the site to check.',
+    "Des adresses, pas des documents. Si vous pouvez les ouvrir, lisez-les d'abord, adresse après chaque fait. Le reste de vos connaissances : « à vérifier » après chaque chiffre/fait récent hors page lue, en nommant le site à contrôler.",
   );
 }
 
@@ -383,72 +383,72 @@ function answerPlace(spec: PromptSpec): string {
   if (askedForm(spec.task) === "table" && spec.outputFormat === "table" && !needsWorking(spec)) {
     return tx(
       locale,
-      "Start directly with the table, with no introduction.",
-      "Commencez directement par le tableau, sans introduction.",
+      "Start with the table, no introduction.",
+      "Commencez par le tableau, sans introduction.",
     );
   }
   // The task already says what the answer looks like: anything more would break it.
   if (askedForm(spec.task) !== null && !needsWorking(spec)) {
     return tx(
       locale,
-      "Give only what the task asks for, in the form it asks for: no introduction, no comment, nothing after it.",
-      "Donnez seulement ce que la tâche demande, dans la forme demandée : ni introduction, ni commentaire, ni rien après.",
+      "Only what the task asks, in its form: no introduction, comment, or anything after.",
+      "Seulement ce que la tâche demande, dans sa forme : ni introduction, ni commentaire, ni rien après.",
     );
   }
   if (answersFromDocuments(spec)) {
     return tx(
       locale,
-      'First note, in one line each, the passages that apply, including an exception or a more recent change. If a calculation is needed, do it next, one operation per line. End with a line starting with "Answer:" that covers every part of the question; for a part the text does not deal with, write that the document does not say.',
-      "Relevez d'abord, en une ligne chacun, les passages qui s'appliquent, y compris une exception ou un changement plus récent. S'il faut un calcul, faites-le ensuite, une opération par ligne. Terminez par une ligne « Réponse : » qui traite chaque partie de la question ; pour une partie que le texte n'aborde pas, écrivez que le document ne le dit pas.",
+      'Note applicable passages first, one line each, including exceptions/recent changes. Calculation next, one operation per line. End with "Answer:" covering every part; where the text is silent, say so.',
+      "Relevez d'abord les passages applicables, une ligne chacun, exceptions/changements récents compris. Calcul ensuite, une opération par ligne. Terminez par « Réponse : » couvrant chaque partie ; où le texte se tait, dites-le.",
     );
   }
   if (detectTaskKind(spec.task) === "analysis" && spec.techniques.includes("cot")) {
     return tx(
       locale,
-      'End with a single short part starting with "Conclusion:": it answers each question asked and says what to do, in order, and who can help if need be. Add nothing after it.',
-      "Terminez par une seule partie courte, qui commence par « Conclusion : » : elle répond à chaque question posée et dit quoi faire, dans l'ordre, et qui peut aider si besoin. N'ajoutez rien après.",
+      'End with one short "Conclusion:" answering each question, what to do in order, who can help. Nothing after.',
+      "Terminez par une courte « Conclusion : » répondant à chaque question, quoi faire dans l'ordre, qui peut aider. Rien après.",
     );
   }
   if (REASONING.some((id) => spec.techniques.includes(id))) {
     return tx(
       locale,
-      'Keep the working short, then end with a line starting with "Answer:" that gives the final answer. Add nothing after it.',
-      "Gardez le raisonnement court, puis terminez par une ligne « Réponse : » qui donne la réponse finale. N'ajoutez rien après.",
+      'Short working, then end with "Answer:" and the final answer. Nothing after.',
+      "Raisonnement court, puis « Réponse : » et la réponse finale. Rien après.",
     );
   }
   // A text is there to be copied: anything around it has to be deleted by hand.
   if (detectTaskKind(spec.task) === "writing") {
     return tx(
       locale,
-      "Start directly with the requested text, ready to copy. Write nothing else, before or after.",
-      "Commencez directement par le texte demandé, prêt à copier. N'écrivez rien d'autre, ni avant ni après.",
+      "Start with the requested text, ready to copy. Nothing before or after.",
+      "Commencez par le texte demandé, prêt à copier. Rien avant ni après.",
     );
   }
   // Asked to stop there, models left out the advice that saves a beginner from trouble.
   if (detectTaskKind(spec.task) === "general" && !asksForCode(spec.task)) {
     return tx(
       locale,
-      "Start directly with the answer, with no introduction. Cover the whole request in detail, then add the few tips that prevent the usual mistakes. No closing summary, no offer of further help.",
-      "Commencez directement par la réponse, sans introduction. Traitez toute la demande en détail, puis ajoutez les quelques conseils qui évitent les erreurs courantes. Ni résumé final, ni proposition de suite.",
+      "Start with the answer, no introduction. Cover the request in detail, add tips preventing usual mistakes. No summary or offer of help.",
+      "Commencez par la réponse, sans introduction. Traitez la demande en détail, ajoutez les conseils évitant les erreurs courantes. Ni résumé ni proposition de suite.",
     );
   }
   const first =
     detectTaskKind(spec.task) === "general"
       ? tx(
           locale,
-          "Start directly with the answer, with no introduction. Cover the whole request, then stop: no closing summary, no offer of further help.",
-          "Commencez directement par la réponse, sans introduction. Traitez toute la demande, puis arrêtez-vous : ni résumé final, ni proposition de suite.",
+          "Start with the answer, no introduction. Cover the request, then stop: no summary or offer of help.",
+          "Commencez par la réponse, sans introduction. Traitez la demande, puis arrêtez-vous : ni résumé ni proposition de suite.",
         )
       : tx(
           locale,
-          "Start with the final answer, with no introduction. Keep it short: add only what helps to understand or check it.",
-          "Commencez par la réponse finale, sans introduction. Restez court : ajoutez seulement ce qui aide à la comprendre ou à la vérifier.",
+          "Final answer first, no introduction. Short: only what helps understand or check it.",
+          "Réponse finale d'abord, sans introduction. Court : seulement ce qui aide à comprendre ou vérifier.",
         );
   if (detectTaskKind(spec.task) === "general" || !hasFigures(spec.task)) return first;
   return `${first} ${tx(
     locale,
-    "If it takes a calculation, do that first, one operation per line, and round only the final result.",
-    "Si elle demande un calcul, faites-le d'abord, une opération par ligne, et n'arrondissez que le résultat final.",
+    "Calculation first if needed, one operation per line, round only the result.",
+    "Calcul d'abord si besoin, une opération par ligne, arrondissez seulement le résultat.",
   )}`;
 }
 
@@ -476,8 +476,8 @@ function needsWorking(spec: PromptSpec): boolean {
 function exactFigures(locale: Locale): string {
   return tx(
     locale,
-    "For a calculation, write one operation per line, in decimal numbers, with at least four decimals where needed. Round only the final result, even if a rule asks for a set number of decimals. Use plain text such as 12 × 3 = 36, not LaTeX.",
-    "Pour un calcul, écrivez une opération par ligne, en nombres décimaux, avec au moins quatre décimales s'il le faut. N'arrondissez que le résultat final, même si une règle demande un nombre de décimales. Écrivez en texte simple, comme 12 × 3 = 36, sans LaTeX.",
+    "Calculation: one operation per line, decimals (four where needed), round only the result. Plain text (12 × 3 = 36), no LaTeX.",
+    "Calcul : une opération par ligne, décimales (quatre si besoin), arrondissez seulement le résultat. Texte simple (12 × 3 = 36), sans LaTeX.",
   );
 }
 
@@ -500,13 +500,13 @@ function oneTextInstructions({ task, locale }: PromptSpec): string {
   return detectTaskKind(task) === "classification"
     ? tx(
         locale,
-        'You receive a single text to sort. First write one short sentence: what it says, and the rule that applies. Then a last line: "Label: …".',
-        "Vous recevez un seul texte à classer. Écrivez d'abord une phrase courte : ce qu'il dit, et la règle qui s'applique. Puis une dernière ligne : « Étiquette : … ».",
+        'One text to sort: one short sentence (what it says, rule that applies), then "Label: …".',
+        "Un seul texte à classer : une phrase courte (ce qu'il dit, règle applicable), puis « Étiquette : … ».",
       )
     : tx(
         locale,
-        "You receive a single text to read. Write one line for each piece of information asked for, in the same order, as “name: value”, and nothing else. If one has to be worked out, do the calculation first, on one line.",
-        "Vous recevez un seul texte à lire. Écrivez une ligne par information demandée, dans le même ordre, sous la forme « nom : valeur », et rien d'autre. S'il faut en calculer une, faites d'abord le calcul, sur une ligne.",
+        "One text to read: one “name: value” line per item asked, same order, nothing else. Calculation first on one line if needed.",
+        "Un seul texte à lire : une ligne « nom : valeur » par information demandée, même ordre, rien d'autre. Calcul d'abord sur une ligne si besoin.",
       );
 }
 
@@ -530,8 +530,8 @@ function shapeInstructions(spec: PromptSpec): string {
     case "table":
       return tx(
         locale,
-        "Return a table with clear column headers. One row per item, with precise information of its own in each cell. Add prose outside the table only for a short note if needed.",
-        "Renvoyez un tableau avec des en-têtes clairs. Une ligne par élément, avec dans chaque case une information précise, propre à cette ligne. Ajoutez du texte hors tableau seulement pour une courte note si besoin.",
+        "Table, clear headers, one row per item, precise cell contents. Prose outside only as a short note if needed.",
+        "Tableau, en-têtes clairs, une ligne par élément, cases précises. Texte hors tableau seulement en courte note si besoin.",
       );
     case "list":
       return tx(
@@ -543,21 +543,21 @@ function shapeInstructions(spec: PromptSpec): string {
       if (kind === "extraction" || kind === "classification") {
         return tx(
           locale,
-          "Put one item per line, as “name: value”. For several items with the same fields, use a table.",
-          "Mettez un élément par ligne, sous la forme « nom : valeur ». Pour plusieurs éléments qui ont les mêmes champs, faites un tableau.",
+          "One “name: value” per line; table if several items share fields.",
+          "Un « nom : valeur » par ligne ; tableau si plusieurs éléments partagent les champs.",
         );
       }
       if (kind === "writing") {
         return tx(
           locale,
-          "Lay it out as a real text of this kind would be, with no title or bold type it does not need.",
+          "Lay out as a real text of this kind, no unneeded title or bold.",
           "Présentez-le comme un vrai texte de ce type, sans titre ni gras inutiles.",
         );
       }
       return tx(
         locale,
-        "Write in Markdown. Use short headings only if the answer has several parts.",
-        "Écrivez en Markdown. Mettez des titres courts seulement si la réponse a plusieurs parties.",
+        "Markdown; short headings only for several parts.",
+        "Markdown ; titres courts seulement si plusieurs parties.",
       );
     default:
       return tx(locale, "Answer in clear, direct prose.", "Répondez en prose claire et directe.");
