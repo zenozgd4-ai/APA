@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale } from "@/components/providers";
-import { partPaint } from "@/lib/engine/accents";
+import { partPaint, RING_PAINT } from "@/lib/engine/accents";
 import type { PartState } from "@/lib/engine/diagnose";
 import { RING_PARTS, ringPartOf, type RingPartId } from "@/lib/engine/ring";
 import { sentAsWritten } from "@/lib/engine/rules";
@@ -28,6 +28,13 @@ export function PartsTray({ spec, states, active, onActive, onToggle, onTask }: 
     off: t.stateOff,
   };
   const asWritten = sentAsWritten(spec);
+  const stateMark: Record<PartState, string> = {
+    working: "✓",
+    optional: "✓",
+    empty: "⚠",
+    needed: "⚠",
+    off: "○",
+  };
   const shown = active ? RING_PARTS.find((part) => part.id === active) : null;
 
   return (
@@ -49,8 +56,13 @@ export function PartsTray({ spec, states, active, onActive, onToggle, onTask }: 
       </p>
       <div className="parts-groups">
         {RING_PARTS.map((part) => (
-          <div key={part.id} className="parts-group">
-            <h3 className="parts-group-name">{part.name[locale]}</h3>
+          <div key={part.id} className="parts-group" data-piece={part.id}>
+            <h3
+              className="parts-group-name"
+              style={{ ["--paint" as string]: RING_PAINT[part.id] }}
+            >
+              {part.name[locale]}
+            </h3>
             <ul className="parts-tray">
               {part.id === "task" ? (
                 <li>
@@ -69,7 +81,10 @@ export function PartsTray({ spec, states, active, onActive, onToggle, onTask }: 
                     <span className="swatch" style={{ ["--paint" as string]: partPaint("task") }} />
                     <span className="min-w-0">
                       <span className="part-name">{t.task}</span>
-                      <span className="part-state">{stateText[states.task]}</span>
+                      <span className="part-state">
+                        <span aria-hidden="true">{stateMark[states.task]}</span>
+                        {stateText[states.task]}
+                      </span>
                     </span>
                   </button>
                 </li>
@@ -93,6 +108,11 @@ export function PartsTray({ spec, states, active, onActive, onToggle, onTask }: 
                       <span className="min-w-0">
                         <span className="part-name">{TECHNIQUE_MAP[id].name[locale]}</span>
                         <span className="part-state">
+                          <span aria-hidden="true">
+                            {asWritten && (id === "constraints" || id === "structured")
+                              ? "○"
+                              : stateMark[states[id]]}
+                          </span>
                           {asWritten && (id === "constraints" || id === "structured")
                             ? t.stateWaiting
                             : stateText[states[id]]}
