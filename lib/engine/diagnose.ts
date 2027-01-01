@@ -5,7 +5,7 @@ import { roleClashes } from "./role";
 import { detailLines, questionField, questionsFor } from "./questions";
 import { hasPassage, namesPage, onlyLinks, PROMPT_LIMIT } from "./sources";
 import { createId } from "./spec";
-import { isLight, rulesFor } from "./rules";
+import { isLight, rulesFor, sentAsWritten } from "./rules";
 import { TECHNIQUES, TECHNIQUE_MAP } from "./techniques";
 import { tx } from "./text";
 import type {
@@ -173,10 +173,16 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
     ? spec.documents.reduce((sum, doc) => sum + doc.body.trim().length, 0)
     : 0;
   const written = tokens - Math.floor(attached / 4);
+  const asked = questionsFor(task);
+  const bare = sentAsWritten(spec);
+  // The engine adds nothing until one question is answered: that is the one thing to repair.
+  const unanswered = bare && asked.length > 0;
 
   const checks: ScoreCheck[] = [];
   const repairs = new Map<string, Omit<Repair, "gain">>();
   const inspect = (check: ScoreCheck, repair: () => Omit<Repair, "id" | "gauge" | "gain">) => {
+    // A request that needs no answer, such as "list the planets", needs no guardrail either.
+    if (bare && !unanswered && check.gauge === "reliability") return;
     checks.push(check);
     if (!check.passed && !repairs.has(check.repair)) {
       repairs.set(check.repair, { id: check.repair, gauge: check.gauge, ...repair() });
@@ -205,7 +211,6 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
     }),
   );
   if (stated) {
-    const asked = questionsFor(task);
     const lower = task.toLowerCase().split(/[^\p{L}]+/u);
     inspect(
       {
@@ -238,23 +243,31 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
         label: say("The task gives details", "La tâche donne des détails"),
         // A question with one answer is complete as it is.
         passed:
-          kind === "factual" ||
-          words.length >= 12 ||
-          /\d/.test(task) ||
-          detailLines(spec).length > 0,
+          !unanswered &&
+          (kind === "factual" ||
+            words.length >= 12 ||
+            /\d/.test(task) ||
+            detailLines(spec).length > 0),
         weight: 25,
         repair: "detail",
       },
       () => ({
-        title: say("Add details to the task", "Préciser la tâche"),
-        hint: say(
-          asked.length > 0
-            ? "Answer the short questions under the task: the answer will suit your case."
-            : "Say who it is for, the scope, and what the answer must contain.",
-          asked.length > 0
-            ? "Répondez aux petites questions sous la tâche : la réponse sera faite pour votre cas."
-            : "Dites pour qui, sur quel périmètre, et ce que la réponse doit contenir.",
-        ),
+        title: unanswered
+          ? say("Describe your case", "Décrire votre cas")
+          : say("Add details to the task", "Préciser la tâche"),
+        hint: unanswered
+          ? say(
+              "Without it, your request goes to the model as you wrote it. Answer one short question under the task and the engine builds on it.",
+              "Sans cela, votre demande part telle quelle. Répondez à une petite question sous la tâche : le moteur s'en sert pour adapter la réponse.",
+            )
+          : say(
+              asked.length > 0
+                ? "Answer the short questions under the task: the answer will suit your case."
+                : "Say who it is for, the scope, and what the answer must contain.",
+              asked.length > 0
+                ? "Répondez aux petites questions sous la tâche : la réponse sera faite pour votre cas."
+                : "Dites pour qui, sur quel périmètre, et ce que la réponse doit contenir.",
+            ),
         action:
           asked.length > 0 ? say("Answer", "Répondre") : say("Edit the task", "Modifier la tâche"),
         focus: asked.length > 0 ? questionField(asked[0].id) : "task",
@@ -386,7 +399,8 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
   }
 
   /* ---------- Reliability: what stops the model from making things up? ---------- */
-  const guarded = spec.techniques.includes("constraints") && isFilled(spec, "constraints");
+  const guarded =
+    !unanswered && spec.techniques.includes("constraints") && isFilled(spec, "constraints");
   const guardRepair = () => ({
     title: say("Add guardrails", "Ajouter des garde-fous"),
     hint: say(
@@ -396,7 +410,7 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
     action: say("Add them", "Les ajouter"),
     ...fitPart(spec, "constraints"),
   });
-  // A light prompt asks for what is missing. More rules did not make its answers any better.
+  // One rule is enough for a light prompt. More did not make its answers any better.
   const light = isLight(spec);
   inspect(
     {
@@ -405,7 +419,7 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
       label: say("Guardrails are in place", "Les garde-fous sont en place"),
       passed: guarded,
       weight: 30,
-      repair: "part:constraints",
+      repair: unanswered ? "detail" : "part:constraints",
     },
     guardRepair,
   );
@@ -416,7 +430,7 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
       label: say("The model may say it does not know", "Le modèle peut dire qu'il ne sait pas"),
       passed: guarded && (light || rules(spec).some((rule) => UNKNOWN_RULE.test(rule))),
       weight: 25,
-      repair: guarded ? "rule:unknown" : "part:constraints",
+      repair: unanswered ? "detail" : guarded ? "rule:unknown" : "part:constraints",
     },
     () => ({
       title: say("Let the model say it does not know", "Autoriser « je ne sais pas »"),
@@ -438,7 +452,7 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
       label: say("Invention is ruled out", "L'invention est exclue"),
       passed: guarded && (light || rules(spec).some((rule) => INVENTION_RULE.test(rule))),
       weight: 25,
-      repair: guarded ? "rule:invention" : "part:constraints",
+      repair: unanswered ? "detail" : guarded ? "rule:invention" : "part:constraints",
     },
     () => ({
       title: say("Rule out invention", "Exclure l'invention"),
@@ -490,9 +504,12 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
       id: "size",
       gauge: "load",
       label: say("The length is right", "La longueur est bonne"),
-      passed: tokens >= LIGHT_TOKENS && written <= HEAVY_TOKENS && assembled.length <= PROMPT_LIMIT,
+      passed:
+        (tokens >= LIGHT_TOKENS || (bare && !unanswered)) &&
+        written <= HEAVY_TOKENS &&
+        assembled.length <= PROMPT_LIMIT,
       weight: 60,
-      repair: "size",
+      repair: unanswered ? "detail" : "size",
     },
     () =>
       tokens < LIGHT_TOKENS

@@ -9,6 +9,8 @@ export type LabVariant = {
   name: Record<Locale, string>;
   prompt: string;
   score: number;
+  /** It sends the request as it was written: running it next to the direct prompt proves nothing. */
+  asWritten: boolean;
 };
 
 export function buildLabVariants(current: PromptSpec): LabVariant[] {
@@ -56,5 +58,6 @@ export function buildLabVariants(current: PromptSpec): LabVariant[] {
     name: variant.name,
     prompt: variant.prompt,
     score: scorePrompt(variant.spec, variant.prompt).total,
+    asWritten: variant.id !== "naive" && variant.prompt === naive,
   }));
 }

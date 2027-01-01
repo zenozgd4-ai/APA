@@ -1,6 +1,7 @@
 import { plainRequest } from "./analyze";
 import { asksForCode, asksToTranslate, detectTaskKind, reworksText } from "./detect";
 import { jobOf, sortsNoText } from "./jobs";
+import { detailLines } from "./questions";
 import { askedForm, hasFigures } from "./request";
 import { RETIRED_RULES, defaultConstraints } from "./techniques";
 import type { Locale, PromptSpec, TaskKind } from "./types";
@@ -181,6 +182,8 @@ function rulesOf(spec: PromptSpec, kind: TaskKind): Wording[] {
 export function rulesFor(spec: PromptSpec, light = true): string[] {
   const kind = detectTaskKind(spec.task);
   if (light && plainRequest(spec)) {
+    // For an everyday request, this rule waits for an answer: see `lightRules`.
+    if (!jobOf(spec.task)) return [LIGHT.nothingElse[spec.locale]];
     return [LIGHT[kind === "writing" ? "askAfterText" : "askAfter"][spec.locale]];
   }
   const rules = rulesOf(spec, kind);
@@ -223,12 +226,27 @@ function rulesLeftOpen(spec: PromptSpec): string[] {
   });
 }
 
-/** Once the person has described their case, one rule is enough. The visitor's own rules stay. */
-export function rulesForKnownCase(spec: PromptSpec): string[] {
+/**
+ * The rules of a light prompt. Once the person has described their case, one is enough. With no
+ * answer, none helps an everyday request: told to answer now and to end with questions, a model
+ * gave shorter answers than to the bare request, and they were judged worse.
+ */
+export function lightRules(spec: PromptSpec): string[] {
+  const atWork = jobOf(spec.task) !== null;
+  const answered = detailLines(spec).length > 0;
+  if (atWork && !answered) return writtenRules(spec);
   const ours = engineRules().flatMap((rule) => [rule.en, rule.fr]);
   const own = writtenRules(spec).filter((rule) => !ours.includes(rule));
-  const rule = jobOf(spec.task) ? LIGHT.nothingElseAtWork : LIGHT.nothingElse;
-  return [...own, rule[spec.locale]];
+  if (!answered) return own;
+  return [...own, LIGHT[atWork ? "nothingElseAtWork" : "nothingElse"][spec.locale]];
+}
+
+/** Does this request go to the model as the person wrote it, for want of an answer? */
+export function sentAsWritten(spec: PromptSpec): boolean {
+  const shaped = spec.techniques.includes("structured") && spec.outputFormat !== "markdown";
+  return (
+    isLight(spec) && !shaped && detailLines(spec).length === 0 && lightRules(spec).length === 0
+  );
 }
 
 /** Every rule the engine writes, in both languages. */

@@ -59,6 +59,7 @@ export const copy = {
     taskPlaceholder: "Write the task the way you want the model to carry it out…",
     questions: "Your case, in a few words (optional)",
     questionsNote: "The model cannot guess it. Even one answer makes the result fit you better.",
+    questionsNone: "With no answer, your request is sent as you wrote it.",
     fields: "Texts that change each time",
     fieldsNote: "The prompt stays the same. Next time, change only these texts.",
     fieldAdd: "Add a text that changes",
@@ -126,6 +127,8 @@ export const copy = {
     stepTitle: "Step title",
     stepInstruction: "Step instruction",
     labIntro: "The same task in four styles. Compare the prompt and quality score before running.",
+    labAsWritten:
+      "With no answer to the short questions in the studio, the engine sends your request as you wrote it: the same as the direct prompt. Answer one and its version shows here.",
     cases: "Try it on several examples",
     casesNote:
       "One good answer proves little. Give up to five texts, with the right answer when you know it: the direct prompt and the full engine run on each of them.",
@@ -279,6 +282,7 @@ export const copy = {
     taskPlaceholder: "Écrivez la tâche comme vous voulez que le modèle l'exécute…",
     questions: "Votre cas, en quelques mots (facultatif)",
     questionsNote: "Le modèle ne peut pas le deviner. Même une seule réponse rend le résultat plus adapté à vous.",
+    questionsNone: "Sans réponse, votre demande part telle quelle.",
     fields: "Textes qui changent à chaque fois",
     fieldsNote: "Le prompt reste le même. La prochaine fois, changez seulement ces textes.",
     fieldAdd: "Ajouter un texte qui change",
@@ -350,6 +354,8 @@ export const copy = {
     stepTitle: "Titre de l'étape",
     stepInstruction: "Consigne de l'étape",
     labIntro: "La même tâche en quatre styles. Comparez le prompt et le score avant l'exécution.",
+    labAsWritten:
+      "Sans réponse aux petites questions du Studio, le moteur envoie votre demande telle quelle : c'est le prompt direct. Répondez à une question et sa version s'affichera ici.",
     cases: "Essayer sur plusieurs exemples",
     casesNote:
       "Une seule bonne réponse prouve peu de chose. Donnez jusqu'à cinq textes, avec la bonne réponse si vous la connaissez : le prompt direct et le moteur complet passent sur chacun.",

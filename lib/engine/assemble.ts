@@ -3,7 +3,7 @@ import { markPlaces } from "./fields";
 import { jobBrief, jobOf, readsOneText } from "./jobs";
 import { detailsText, detailsTitle } from "./questions";
 import { askedForm, askedLanguage, askedLimits, hasFigures } from "./request";
-import { isLight, rulesAboutPerson, rulesForKnownCase, writtenRules } from "./rules";
+import { isLight, lightRules, rulesAboutPerson, writtenRules } from "./rules";
 import { onlyLinks } from "./sources";
 import { tx } from "./text";
 import type { PartId } from "./accents";
@@ -237,9 +237,7 @@ export function assembleSections(spec: PromptSpec, step?: StepText): PromptSecti
 /** The request as it was written, then what helps, in a few plain sentences without headings. */
 function lightSections(spec: PromptSpec): PromptSection[] {
   const details = detailsText(spec);
-  const rules = details
-    ? rulesForKnownCase(spec)
-    : writtenRules(spec);
+  const rules = lightRules(spec);
   const sections: PromptSection[] = [
     { id: "task", parts: ["task"], text: markPlaces(spec.task.trim()) },
   ];
@@ -258,7 +256,7 @@ function lightSections(spec: PromptSpec): PromptSection[] {
           : "";
     if (text) sections.push({ id: "structured", parts: ["structured"], text });
   }
-  if (spec.techniques.includes("constraints")) {
+  if (spec.techniques.includes("constraints") && rules.length > 0) {
     sections.push({ id: "constraints", parts: ["constraints"], text: rules.join("\n") });
   }
   return sections;

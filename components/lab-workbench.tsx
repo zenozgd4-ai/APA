@@ -81,13 +81,24 @@ export function LabWorkbench() {
         // The answers belong to one task: another one starts afresh.
         key={`${locale} ${spec.task}`}
         spec={spec}
-        variants={variants.filter(({ id }) => id === "naive" || id === "full")}
+        variants={variants.filter(
+          ({ id, asWritten }) => id === "naive" || (id === "full" && !asWritten),
+        )}
         busy={running !== null || reading || trying}
         onChange={writeDraft}
         onBusy={setTrying}
       />
       <div className="grid gap-4 lg:grid-cols-2">
-        {variants.map((variant) => (
+        {variants.map((variant) => variant.asWritten ? (
+          <Card key={variant.id}>
+            <CardHeader>
+              <CardTitle>{variant.name[locale]}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-muted-foreground">{t.labAsWritten}</p>
+            </CardContent>
+          </Card>
+        ) : (
           <Card key={variant.id}>
             <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle>{variant.name[locale]}</CardTitle>
