@@ -378,13 +378,19 @@ export function RingView({
                   data-offset={offset.toFixed(1)}
                   transform={shift}
                 >
-                  {/* dark side, cream top: the piece has thickness */}
-                  <path
-                    d={sectorPath(angle, pose.half, 0, pose.inner)}
-                    transform="translate(0 11)"
-                    fill="var(--ink)"
-                    opacity={piece.state === "neutral" ? 0.45 : 0.9}
-                  />
+                  {/* Dark side under the cream top gives the piece its
+                      thickness while the ring is open. As the pieces close
+                      and lock, that 3D side / shadow fades and rises away,
+                      so the closed ring is flat. */}
+                  {pose.lock < 0.99 ? (
+                    <path
+                      d={sectorPath(angle, pose.half, 0, pose.inner)}
+                      transform={`translate(0 ${(11 * (1 - pose.lock)).toFixed(2)})`}
+                      fill="var(--ink)"
+                      opacity={(piece.state === "neutral" ? 0.45 : 0.9) * (1 - pose.lock)}
+                      data-ring-depth={(1 - pose.lock).toFixed(2)}
+                    />
+                  ) : null}
                   <path
                     d={sectorPath(angle, pose.half, 0, pose.inner)}
                     fill={
@@ -456,14 +462,17 @@ export function RingView({
               transform={`translate(${CX} ${CY}) scale(${pose.centre.toFixed(3)}) translate(${-CX} ${-CY})`}
             >
             <g>
-              <ellipse
-                cx={CX}
-                cy={CY + 11}
-                rx={R_CENTRE}
-                ry={R_CENTRE * TILT}
-                fill="var(--ink)"
-                opacity={pieces.task.state === "neutral" ? 0.45 : 0.9}
-              />
+              {pose.lock < 0.99 ? (
+                <ellipse
+                  cx={CX}
+                  cy={CY + 11 * (1 - pose.lock)}
+                  rx={R_CENTRE}
+                  ry={R_CENTRE * TILT}
+                  fill="var(--ink)"
+                  opacity={(pieces.task.state === "neutral" ? 0.45 : 0.9) * (1 - pose.lock)}
+                  data-ring-depth={(1 - pose.lock).toFixed(2)}
+                />
+              ) : null}
               <ellipse
                 cx={CX}
                 cy={CY}
