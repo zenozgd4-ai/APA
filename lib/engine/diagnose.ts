@@ -5,7 +5,7 @@ import { roleClashes } from "./role";
 import { detailLines, questionField, questionsFor } from "./questions";
 import { hasPassage, namesPage, onlyLinks, PROMPT_LIMIT } from "./sources";
 import { createId } from "./spec";
-import { isLight, rulesFor, sentAsWritten } from "./rules";
+import { isLight, rulesFor, sentAsWritten, strictRules } from "./rules";
 import { TECHNIQUES, TECHNIQUE_MAP } from "./techniques";
 import { tx } from "./text";
 import type {
@@ -394,6 +394,35 @@ export function scorePrompt(spec: PromptSpec, assembled: string): PromptScore {
         ),
         action: say("Take it off", "Le retirer"),
         patch: { techniques: spec.techniques.filter((id) => id !== "chaining") },
+      }),
+    );
+  }
+
+  /* ---------- Strict format: said in the task/details, told as a rule? ---------- */
+  const strict = strictRules(spec);
+  if (strict.length > 0) {
+    inspect(
+      {
+        id: "strict-format",
+        gauge: "reliability",
+        label: say("The strict format is an explicit rule", "Le format strict est une règle explicite"),
+        passed:
+          spec.techniques.includes("constraints") &&
+          strict.every((rule) => assembled.includes(rule)),
+        weight: 30,
+        repair: "rule:strict-format",
+      },
+      () => ({
+        title: say("State the strict format as a rule", "Énoncer le format strict en règle"),
+        hint: say(
+          "Buried in the details, models break it. As a rule, they follow it.",
+          "Enfoui dans les détails, les modèles le cassent. En règle, ils le suivent.",
+        ),
+        action: say("Add the rule", "Ajouter la règle"),
+        patch: {
+          techniques: Array.from(new Set([...spec.techniques, "constraints" as TechniqueId])),
+          constraints: [...rules(spec), ...strict.filter((rule) => !rules(spec).includes(rule))],
+        },
       }),
     );
   }
