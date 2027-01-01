@@ -66,3 +66,7 @@ The site is also a stateless Streamable HTTP MCP server at `/api/mcp` (docs page
 ## Agent skill
 
 `/skill` offers a downloadable `SKILL.md` (also at `GET /api/skill`): instructions an agent reads once to call `optimize_prompt` or the REST API before important tasks, ask the returned questions instead of inventing, and never force a neutral piece.
+
+## License
+
+Advanced Prompt Engine is licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE) for the full text.
