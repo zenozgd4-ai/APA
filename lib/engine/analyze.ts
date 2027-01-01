@@ -11,9 +11,13 @@ export { detectTaskKind };
 export const PARTS_BY_KIND: Record<TaskKind, TechniqueId[]> = {
   reasoning: ["cot"],
   analysis: ["cot"],
-  extraction: ["fewShot"],
-  classification: ["fewShot"],
-  writing: ["fewShot", "meta"],
+  // Examples are fitted only when the user actually gave some (see
+  // recommendTechniques): an empty examples part writes nothing, yet it
+  // used to cost score and leave a repair pending on extraction,
+  // classification and writing tasks.
+  extraction: [],
+  classification: [],
+  writing: ["meta"],
   factual: ["rag"],
   general: [],
 };

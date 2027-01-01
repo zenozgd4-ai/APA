@@ -152,6 +152,9 @@ const SIGNALS: Signal[] = [
   ["writing", 3, /\b(?:traduction|translation|reformulation|orthographe|spelling|grammaire|grammar|fautes)\b|\b(?:points? (?:cles?|essentiels|importants|principaux)|key points|main points)\b/],
 
   // Factual: a question with one checkable answer.
+  // "Answer only from this text": a lookup in given material, even when the
+  // material holds hours or figures. Those numbers are read, not worked out.
+  ["factual", 8, /\b(?:uniquement|seulement|exclusivement|only|solely|exclusively)\b[^.?!]{0,50}\b(?:a partir|selon|d'apres|from|based on|using)\b/],
   ["factual", 3, new RegExp(`\\b(?:selon|d'apres|according to|based on|given|using|compte tenu d\\w*|que dit|que disent|a partir d\\w*|only from|from)\\s*(?:[\\w'-]+\\s+){0,3}${GIVEN}?\\s*${SOURCE}\\b`)],
   ["factual", 2, /(?:^|[.,!:\n]\s*)(?:qui|quand|quel(?:le)?s? (?:est|sont|etai(?:t|ent)|fut|a|ont)|(?:en |a |dans )?quel(?:le)?s? (?:annee|date|pays|ville|siecle)|combien|qu'est-ce qu\w*|c'est quoi|que signifie|who|when|where|what (?:is|are|was|were|does|did)|(?:in )?(?:which|what) (?:year|country|city)|how (?:many|old|tall|far|much|long)|(?:what|which) (?:type|kind|colou?r) of|which \w+ (?:is|are|was|were|has|have|does|do|did)|(?:\w+ )?quel(?:le)?s? [^?]*-(?:t-)?(?:ils?|elles?))\b/],
 

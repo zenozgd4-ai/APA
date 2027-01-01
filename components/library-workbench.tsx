@@ -14,7 +14,7 @@ import {
   writeDraft,
   writeLibrary,
 } from "@/lib/client-store";
-import { type SavedPrompt } from "@/lib/library";
+import { parseLibrary, type SavedPrompt } from "@/lib/library";
 
 export function LibraryWorkbench() {
   const { t, locale } = useLocale();
@@ -49,8 +49,8 @@ export function LibraryWorkbench() {
 
   async function importLibrary(file: File) {
     try {
-      const parsed = JSON.parse(await file.text()) as SavedPrompt[];
-      if (!Array.isArray(parsed)) throw new Error("invalid");
+      const parsed = parseLibrary(JSON.parse(await file.text()) as unknown);
+      if (!parsed) throw new Error("invalid");
       persist(parsed);
     } catch {
       setError(t.importError);

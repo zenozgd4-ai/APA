@@ -175,14 +175,38 @@ export function askedFields(task: string): string[] {
   return [...new Set(items.map(fieldName))].filter(Boolean);
 }
 
-const FIELD_VALUE: Record<Locale, string> = {
-  en: "string, or null if absent",
-  fr: "texte, ou null si absent",
+type FieldKind = "string" | "number" | "boolean";
+
+const FIELD_VALUE: Record<FieldKind, Record<Locale, string>> = {
+  string: { en: "string, or null if absent", fr: "texte, ou null si absent" },
+  number: { en: "number, or null if absent", fr: "nombre, ou null si absent" },
+  boolean: { en: "boolean, or null if absent", fr: "booléen, ou null si absent" },
 };
 
-export function fieldsSchema(fields: string[], locale: Locale): string {
-  return `{\n${fields.map((field) => `  "${field}": "${FIELD_VALUE[locale]}"`).join(",\n")}\n}`;
+/**
+ * A field whose name measures something holds a number, not text:
+ * "total_eur" written as string made models answer "70 EUR" instead of 70.
+ * Dates, phone numbers and codes stay text, as they are written.
+ */
+const NUMBER_FIELD =
+  /(?:^|_)(?:total|amount|price|cost|sum|balance|quantity|qty|count|number|age|year|rate|percent|percentage|score|weight|height|length|width|distance|duration|salary|income|revenue|profit|margin|discount|tax|vat|montant|prix|cout|somme|solde|quantite|nombre|annee|taux|pourcentage|poids|taille|longueur|largeur|duree|salaire|revenu|benefice|marge|remise|eur|usd|gbp|euros?|dollars?)(?:_|$)/;
+const BOOLEAN_FIELD = /^(?:is|has|can|est|a|actif|active|enabled|paid|paye)(?:_|$)/;
+
+function fieldKind(field: string): FieldKind {
+  if (BOOLEAN_FIELD.test(field)) return "boolean";
+  if (NUMBER_FIELD.test(field)) return "number";
+  return "string";
 }
+
+export function fieldsSchema(fields: string[], locale: Locale): string {
+  return `{\n${fields
+    .map((field) => `  "${field}": "${FIELD_VALUE[fieldKind(field)][locale]}"`)
+    .join(",\n")}\n}`;
+}
+
+const ALL_FIELD_VALUES = Object.values(FIELD_VALUE).flatMap((byLocale) =>
+  Object.values(byLocale),
+);
 
 /** True for a schema written by `fieldsSchema`, in either language. */
 export function isFieldsSchema(schema: string): boolean {
@@ -190,14 +214,21 @@ export function isFieldsSchema(schema: string): boolean {
   return (
     lines.length > 0 &&
     lines.every((line) =>
-      Object.values(FIELD_VALUE).some((value) => line.replace(/,$/, "").endsWith(`"${value}"`)),
+      ALL_FIELD_VALUES.some((value) => line.replace(/,$/, "").endsWith(`"${value}"`)),
     )
   );
 }
 
 export function translateFields(schema: string, locale: Locale): string {
-  return Object.values(FIELD_VALUE).reduce(
-    (text, value) => text.replaceAll(`"${value}"`, `"${FIELD_VALUE[locale]}"`),
-    schema,
-  );
+  let text = schema;
+  for (const byLocale of Object.values(FIELD_VALUE)) {
+    for (const value of Object.values(byLocale)) {
+      text = text.replaceAll(`"${value}"`, `"${FIELD_VALUE[
+        (Object.keys(FIELD_VALUE) as FieldKind[]).find(
+          (kind) => FIELD_VALUE[kind] === byLocale,
+        ) as FieldKind
+      ][locale]}"`);
+    }
+  }
+  return text;
 }
