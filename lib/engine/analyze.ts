@@ -1,5 +1,5 @@
 import { asksForCode, detectTaskKind, namesSource, reworksText } from "./detect";
-import { askedForm, askedLimits } from "./request";
+import { askedForm, askedLimits, hasStrictFormat } from "./request";
 import { ownRole } from "./role";
 import { hasPassage } from "./sources";
 import { TECHNIQUES } from "./techniques";
@@ -59,6 +59,7 @@ export function plainRequest(spec: PromptSpec): boolean {
     !reworksText(task) &&
     askedForm(task) === null &&
     askedLimits(task, kind).length === 0 &&
+    !hasStrictFormat([task, ...Object.values(spec.details ?? {})]) &&
     !spec.examples.some((example) => example.input.trim() && example.output.trim())
   );
 }

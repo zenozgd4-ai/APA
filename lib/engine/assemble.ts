@@ -2,7 +2,7 @@ import { asksForCode, detectTaskKind, namesSource } from "./detect";
 import { markPlaces } from "./fields";
 import { jobBrief, jobOf, readsOneText } from "./jobs";
 import { detailsText, detailsTitle } from "./questions";
-import { askedForm, askedLanguage, askedLimits, hasFigures } from "./request";
+import { askedForm, askedLanguage, askedLimits, hasFigures, hasStrictFormat } from "./request";
 import { isLight, lightRules, rulesAboutPerson, writtenRules } from "./rules";
 import { onlyLinks } from "./sources";
 import { tx } from "./text";
@@ -209,7 +209,10 @@ export function assembleSections(spec: PromptSpec, step?: StepText): PromptSecti
 
   if (enabled.has("constraints")) {
     const rules = step || details ? rulesAboutPerson(spec) : writtenRules(spec);
-    const limits = preparing ? [] : askedLimits(spec.task, kind);
+    const stated = new Set(rules.map((rule) => rule.replace(/\.$/, "").toLowerCase()));
+    const limits = preparing
+      ? []
+      : askedLimits(spec.task, kind).filter((limit) => !stated.has(limit.toLowerCase()));
     const lists = [
       limits.length > 0 &&
         `${tx(locale, "From the task, exactly:", "De la tâche, exactement :")}\n${limits.map((limit) => `- ${limit}`).join("\n")}`,
@@ -387,7 +390,14 @@ function answerPlace(spec: PromptSpec): string {
       "Commencez par le tableau, sans introduction.",
     );
   }
-  // The task already says what the answer looks like: anything more would break it.
+  // A strict format in the task or details: anything more would break it.
+  if (hasStrictFormat([spec.task, ...Object.values(spec.details ?? {})]) && !needsWorking(spec)) {
+    return tx(
+      locale,
+      "Only what the task asks, in the strict format above: nothing before or after.",
+      "Seulement ce que la tâche demande, au format strict ci-dessus : rien avant ni après.",
+    );
+  }
   if (askedForm(spec.task) !== null && !needsWorking(spec)) {
     return tx(
       locale,

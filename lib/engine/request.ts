@@ -237,3 +237,110 @@ export function translateFields(schema: string, locale: Locale): string {
   }
   return text;
 }
+
+/* ---------- Strict format constraints, in the task or the details ---------- */
+
+/**
+ * A strict shape buried in the details ("exactly 3 bullet points, 8 words
+ * maximum each, no introduction") was sent as written and models broke it.
+ * These patterns read it in French, English and Arabic and turn it into
+ * explicit rules for the Rules piece. Only known wordings are caught.
+ */
+
+const AR_DIGITS = "٠١٢٣٤٥٦٧٨٩";
+const NUM_WORDS: Record<string, number> = {
+  un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10,
+  one: 1, two: 2, three: 3, four: 4, five: 5, six_: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  "واحد": 1, "واحدة": 1, "اثنان": 2, "اثنين": 2, "ثلاثة": 3, "ثلاث": 3, "أربعة": 4, "أربع": 4,
+  "خمسة": 5, "خمس": 5, "ستة": 6, "ست": 6, "سبعة": 7, "سبع": 7, "ثمانية": 8, "ثماني": 8,
+  "تسعة": 9, "تسع": 9, "عشرة": 10, "عشر": 10,
+};
+const NUM = `(?:[\\d\\u0660-\\u0669]+|${Object.keys(NUM_WORDS).map((w) => w.replace("_", "")).join("|")})`;
+
+function numValue(raw: string): number {
+  const western = raw.replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d)));
+  return /^\d+$/.test(western) ? Number(western) : (NUM_WORDS[western.toLowerCase()] ?? NUM_WORDS[`${western.toLowerCase()}_`] ?? 0);
+}
+
+type Unit = "points" | "lines" | "sentences" | "words" | "paragraphs" | "characters" | "items";
+const UNIT_WORDS: [Unit, string][] = [
+  ["points", "points?|puces?|bullet points?|bullets?|نقاط|نقطة"],
+  ["lines", "lignes?|lines?|أسطر|سطر|سطور"],
+  ["sentences", "phrases?|sentences?|جمل|جملة"],
+  ["words", "mots?|words?|كلمات|كلمة"],
+  ["paragraphs", "paragraphes?|paragraphs?|فقرات|فقرة"],
+  ["characters", "caractères?|characters?|أحرف|حرف"],
+  ["items", "éléments?|items?|عناصر|عنصر"],
+];
+const UNIT = `(?:${UNIT_WORDS.map(([, w]) => w).join("|")})`;
+function unitOf(word: string): Unit {
+  const w = word.toLowerCase();
+  return UNIT_WORDS.find(([, words]) => new RegExp(`^(?:${words})$`, "i").test(w))?.[0] ?? "items";
+}
+const UNIT_LABEL: Record<Unit, Record<Locale, string>> = {
+  points: { en: "bullet points", fr: "points" },
+  lines: { en: "lines", fr: "lignes" },
+  sentences: { en: "sentences", fr: "phrases" },
+  words: { en: "words", fr: "mots" },
+  paragraphs: { en: "paragraphs", fr: "paragraphes" },
+  characters: { en: "characters", fr: "caractères" },
+  items: { en: "items", fr: "éléments" },
+};
+const EACH: Record<Locale, string> = { en: "each", fr: "chacun" };
+
+const EXACT_BEFORE = "(?:exactement|exactly|بالضبط|تمامًا|تماما)";
+const MAX_BEFORE = "(?:au maximum|max(?:imum)?|at most|no more than|pas plus de|كحد أقصى|بحد أقصى|على الأكثر)";
+const MAX_AFTER = "(?:maximum|max|at most|كحد أقصى|بحد أقصى|على الأكثر)";
+const PER_ITEM = "(?:chacun(?:e)?|chaque|each|per (?:point|line|item|bullet)|لكل\\s+\\S+|في كل\\s+\\S+)";
+
+/** Explicit rules for every strict format constraint found in the texts. */
+export function strictFormatRules(texts: string[], locale: Locale): string[] {
+  const rules: string[] = [];
+  const add = (rule: string) => { if (!rules.includes(rule)) rules.push(rule); };
+  for (const raw of texts) {
+    if (!raw?.trim()) continue;
+    const text = ` ${raw.replaceAll("’", "'").toLowerCase()} `;
+    // Exactly N <unit> / N <unit> exactly — also a bare "3 bullet points" beside a max.
+    for (const m of text.matchAll(new RegExp(`(?:${EXACT_BEFORE}\\s+)?(${NUM})\\s+(${UNIT})(?![\\p{L}])`, "giu"))) {
+      const [whole, n, unitWord] = m;
+      const exact = new RegExp(EXACT_BEFORE, "iu").test(whole) ||
+        new RegExp(`^\\s*(?:${EXACT_BEFORE})`, "iu").test(text.slice(m.index + whole.length));
+      const unit = unitOf(unitWord);
+      const near = text.slice(Math.max(0, m.index - 30), m.index + whole.length + 60);
+      const isMax = new RegExp(`${MAX_BEFORE}\\s*$`, "iu").test(text.slice(Math.max(0, m.index - 30), m.index)) ||
+        new RegExp(`^\\s*(?:${MAX_AFTER})`, "iu").test(text.slice(m.index + whole.length));
+      const perItem = new RegExp(PER_ITEM, "iu").test(near);
+      if (isMax) {
+        add(locale === "fr"
+          ? `${numValue(n)} ${UNIT_LABEL[unit].fr} maximum${perItem ? ` ${EACH.fr}` : ""}.`
+          : `At most ${numValue(n)} ${UNIT_LABEL[unit].en}${perItem ? ` ${EACH.en}` : ""}.`);
+      } else if (exact || unit === "points") {
+        add(locale === "fr"
+          ? `Exactement ${numValue(n)} ${UNIT_LABEL[unit].fr}.`
+          : `Exactly ${numValue(n)} ${UNIT_LABEL[unit].en}.`);
+      }
+    }
+    // One sentence / one line, said in words.
+    if (/(?:en|in)\s+(?:une?\s+seule?|one|a single)\s+(phrase|sentence|ligne|line)(?![\p{L}])/iu.test(text) ||
+        /(?:في\s+)?(?:جملة|سطر)\s+واحد(?:ة)?(?![\p{L}])/u.test(text)) {
+      const line = /ligne|line|سطر/iu.test(text);
+      add(locale === "fr"
+        ? `Une seule ${line ? "ligne" : "phrase"}.`
+        : `One single ${line ? "line" : "sentence"}.`);
+    }
+    // No introduction / conclusion.
+    const noIntro = /(?:sans|no|without|دون|بلا|بدون)\s+(?:introduction|intro|préambule|مقدمة)/iu.test(text);
+    const noOutro = /(?:sans|no|without|دون|بلا|بدون|ni|or|أو|ولا)\s+(?:conclusion|خاتمة)/iu.test(text) && noIntro;
+    if (noIntro) {
+      add(locale === "fr"
+        ? `Sans introduction${noOutro ? " ni conclusion" : ""}.`
+        : `No introduction${noOutro ? " or conclusion" : ""}.`);
+    }
+  }
+  return rules;
+}
+
+/** True when the texts set a strict format the model must be told as a rule. */
+export function hasStrictFormat(texts: string[]): boolean {
+  return strictFormatRules(texts, "en").length > 0;
+}

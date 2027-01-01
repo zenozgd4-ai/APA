@@ -2,7 +2,7 @@ import { plainRequest } from "./analyze";
 import { asksForCode, asksToTranslate, detectTaskKind, reworksText } from "./detect";
 import { jobOf, sortsNoText } from "./jobs";
 import { detailLines } from "./questions";
-import { askedForm, hasFigures } from "./request";
+import { askedForm, hasFigures, hasStrictFormat, strictFormatRules } from "./request";
 import { RETIRED_RULES, defaultConstraints } from "./techniques";
 import type { Locale, PromptSpec, TaskKind } from "./types";
 
@@ -179,18 +179,24 @@ function rulesOf(spec: PromptSpec, kind: TaskKind): Wording[] {
 }
 
 /** The rules that help this task. The others only lengthen the prompt, or work against it. */
+/** The strict format set in the task or the details, as explicit rules. */
+export function strictRules(spec: PromptSpec): string[] {
+  return strictFormatRules([spec.task, ...Object.values(spec.details ?? {})], spec.locale);
+}
+
 export function rulesFor(spec: PromptSpec, light = true): string[] {
   const kind = detectTaskKind(spec.task);
+  const strict = strictRules(spec);
   if (light && plainRequest(spec)) {
     // For an everyday request, this rule waits for an answer: see `lightRules`.
-    if (!jobOf(spec.task)) return [LIGHT.nothingElse[spec.locale]];
-    return [LIGHT[kind === "writing" ? "askAfterText" : "askAfter"][spec.locale]];
+    if (!jobOf(spec.task)) return [...strict, LIGHT.nothingElse[spec.locale]];
+    return [...strict, LIGHT[kind === "writing" ? "askAfterText" : "askAfter"][spec.locale]];
   }
   const rules = rulesOf(spec, kind);
   const withText =
     ["factual", "analysis", "general"].includes(kind) &&
     spec.documents.some((doc) => doc.body.trim());
-  return (withText ? [RULE.stayWithText, ...rules] : rules).map((rule) => rule[spec.locale]);
+  return [...strict, ...(withText ? [RULE.stayWithText, ...rules] : rules).map((rule) => rule[spec.locale])];
 }
 
 export function writtenRules(spec: PromptSpec): string[] {
@@ -245,7 +251,8 @@ export function lightRules(spec: PromptSpec): string[] {
 export function sentAsWritten(spec: PromptSpec): boolean {
   const shaped = spec.techniques.includes("structured") && spec.outputFormat !== "markdown";
   return (
-    isLight(spec) && !shaped && detailLines(spec).length === 0 && lightRules(spec).length === 0
+    isLight(spec) && !shaped && detailLines(spec).length === 0 && lightRules(spec).length === 0 &&
+    !hasStrictFormat([spec.task, ...Object.values(spec.details ?? {})])
   );
 }
 
