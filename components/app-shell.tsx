@@ -24,16 +24,26 @@ const links = [
   { href: "/guide", key: "guide" },
 ] as const;
 
-/** Three parts on a shaft: the engine in miniature. */
+/** The prompt ring in miniature: six pieces around the task. */
 function Mark() {
+  const arcs = ["#3d7fb0", "#e6ab2e", "#e6ab2e", "#7b5ea7", "#2c9a83", "#2c9a83"];
   return (
-    <svg viewBox="0 0 36 32" className="h-8 w-9 shrink-0" aria-hidden="true">
-      <g stroke="var(--ink)" strokeWidth="1.5">
-        <rect x="1" y="13" width="34" height="6" fill="var(--steel)" />
-        <rect x="5" y="7" width="6" height="18" rx="1.5" fill="#3d7fb0" />
-        <rect x="14" y="2" width="8" height="28" rx="1.5" fill="var(--oxide)" />
-        <rect x="25" y="8" width="6" height="16" rx="1.5" fill="var(--brass)" />
-      </g>
+    <svg viewBox="0 0 36 36" className="h-9 w-9 shrink-0" aria-hidden="true">
+      {arcs.map((paint, index) => {
+        const from = ((index * 60 - 116) * Math.PI) / 180;
+        const to = ((index * 60 - 64) * Math.PI) / 180;
+        const r = 13.5;
+        return (
+          <path
+            key={index}
+            d={`M ${18 + r * Math.cos(from)} ${18 + r * Math.sin(from)} A ${r} ${r} 0 0 1 ${18 + r * Math.cos(to)} ${18 + r * Math.sin(to)}`}
+            fill="none"
+            stroke={paint}
+            strokeWidth="5"
+          />
+        );
+      })}
+      <circle cx="18" cy="18" r="5" fill="var(--sheet)" stroke="var(--ink)" strokeWidth="1.5" />
     </svg>
   );
 }

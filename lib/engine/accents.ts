@@ -25,7 +25,7 @@ export const FAMILIES: Family[] = [
   },
   {
     id: "reasoning",
-    paint: "#d4533a",
+    paint: "#7b5ea7",
     name: { en: "Reasoning", fr: "Raisonnement" },
     techniques: ["cot", "tot", "selfConsistency"],
   },
@@ -57,3 +57,8 @@ export const PART_ORDER: PartId[] = [
   "constraints",
   "structured",
 ];
+
+/** The colour a part's sections take in the assembled prompt. */
+export function partPaint(id: PartId): string {
+  return id === "task" ? "#4d6f65" : TECHNIQUE_PAINT[id];
+}

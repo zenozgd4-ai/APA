@@ -6,11 +6,11 @@ The interface defaults to English. French is available from the language switch 
 
 ## Design
 
-The studio is drawn as one engine, shown as a cutaway. Each technique is a part with its own place in it: the role is the block, the task the crankshaft, chain-of-thought the pistons, tree of thoughts the intake, self-consistency the flywheel, chaining the timing chain, examples the camshaft, sources the fuel injection, meta-prompting the air filter, guardrails the cylinder head, and structured output the gearbox. Some parts follow their settings: one intake branch and cylinder per path, one flywheel hole per attempt, one head bolt per rule, and one pair of gears per answer format.
+The studio is drawn as a ring. The task sits in the middle, and six pieces stand around it, clockwise from the top: Role, Context (sources and the answers to the small questions), Examples, Method (chain-of-thought, tree of thoughts, self-consistency, chaining, and meta-prompting), Rules, and Format. The ten techniques stay available, grouped under those names in the parts list.
 
-While the engine is off, the parts wait apart, each in front of its place. Switched on, they close up and the engine runs. The quality score sets how fast and how smoothly it turns. A part that is empty, or that the task needs and does not have, is red, smokes, and does not move; without a task nothing turns, and without an answer format the gearbox stays in neutral. Parts the task does not need are left in bare metal. The names stand in one list beside the engine: pointing at a name, or pressing it, brings its part forward and fades the others. When the system asks for reduced motion, the parts change place without moving.
+The ring assembles itself while you write. A piece whose text really goes into the prompt stands in colour, in its place. A piece this request does not need stays pale grey and never stops the ring from closing: an everyday request does not need all six pieces, and rules it does not need do not improve the answer. A faulty piece is red, set apart from the ring, and marked ⚠; pressing it runs its repair. Pressing any other piece lights up the sections it wrote in the assembled prompt. While the prompt runs, a closed ring turns and its names fade; if a fault remains, only the centre pulses, and the request is sent either way. When the system asks for reduced motion, nothing turns or slides.
 
-The renderer in `lib/machine`, the logo, and the styles were written for this project. It uses no third-party template or image. The fonts are Archivo and Red Hat Mono, both under the SIL Open Font License.
+The ring, the logo, and the styles were written for this project as SVG and CSS. It uses no third-party template or image. The fonts are Archivo and Red Hat Mono, both under the SIL Open Font License.
 
 ## What it does
 

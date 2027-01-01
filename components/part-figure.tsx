@@ -1,33 +1,14 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { SAMPLE_TASKS } from "@/lib/engine/samples";
+import { MiniRing } from "@/components/ring-view";
+import { ringPartOf } from "@/lib/engine/ring";
 import type { TechniqueId } from "@/lib/engine/types";
-import { drawPartFigure } from "@/lib/machine/parts";
 
-const SIZE = 132;
-const FIGURE_SPEC = {
-  ...(SAMPLE_TASKS[0] as (typeof SAMPLE_TASKS)[number]).spec("en"),
-  outputFormat: "table" as const,
-};
-
-/** One painted engine part on its own, for the guide. */
+/** The small ring with this technique's piece in colour, for the guide. */
 export function PartFigure({ id }: { id: TechniqueId }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const canvas = ref.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = SIZE * ratio;
-    canvas.height = SIZE * ratio;
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.clearRect(0, 0, SIZE, SIZE);
-    drawPartFigure(ctx, id, FIGURE_SPEC, SIZE, 1);
-  }, [id]);
-
   return (
-    <canvas ref={ref} aria-hidden="true" className="shrink-0" style={{ width: SIZE, height: SIZE }} />
+    <div className="shrink-0" style={{ width: 132 }}>
+      <MiniRing highlight={ringPartOf(id)} />
+    </div>
   );
 }

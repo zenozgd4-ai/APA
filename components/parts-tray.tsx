@@ -1,45 +1,23 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { useLocale } from "@/components/providers";
-import { PART_ORDER, type PartId } from "@/lib/engine/accents";
+import { partPaint } from "@/lib/engine/accents";
 import type { PartState } from "@/lib/engine/diagnose";
+import { RING_PARTS, ringPartOf, type RingPartId } from "@/lib/engine/ring";
+import { sentAsWritten } from "@/lib/engine/rules";
 import { TECHNIQUE_MAP } from "@/lib/engine/techniques";
 import type { PromptSpec, TechniqueId } from "@/lib/engine/types";
-import { drawPartFigure } from "@/lib/machine/parts";
-
-const ICON = 52;
-
-function PartIcon({ id, spec, state }: { id: PartId; spec: PromptSpec; state: PartState }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const canvas = ref.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = ICON * ratio;
-    canvas.height = ICON * ratio;
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.clearRect(0, 0, ICON, ICON);
-    const paint = state === "working" || state === "optional" ? 1 : 0;
-    drawPartFigure(ctx, id, spec, ICON, paint, state === "empty" ? 1 : 0);
-  }, [id, spec, state]);
-
-  return (
-    <canvas ref={ref} aria-hidden="true" className="shrink-0" style={{ width: ICON, height: ICON }} />
-  );
-}
 
 type PartsTrayProps = {
   spec: PromptSpec;
-  states: Record<PartId, PartState>;
-  active: PartId | null;
-  onActive: (id: PartId | null) => void;
+  states: Record<TechniqueId | "task", PartState>;
+  active: RingPartId | null;
+  onActive: (id: RingPartId | null) => void;
   onToggle: (id: TechniqueId) => void;
   onTask: () => void;
 };
 
+/** The ten techniques, grouped under the names of the ring pieces. */
 export function PartsTray({ spec, states, active, onActive, onToggle, onTask }: PartsTrayProps) {
   const { locale, t } = useLocale();
   const stateText: Record<PartState, string> = {
@@ -49,7 +27,8 @@ export function PartsTray({ spec, states, active, onActive, onToggle, onTask }: 
     needed: t.stateNeeded,
     off: t.stateOff,
   };
-  const shown = active && active !== "task" ? TECHNIQUE_MAP[active] : null;
+  const asWritten = sentAsWritten(spec);
+  const shown = active ? RING_PARTS.find((part) => part.id === active) : null;
 
   return (
     <section aria-labelledby="parts-title">
@@ -59,43 +38,74 @@ export function PartsTray({ spec, states, active, onActive, onToggle, onTask }: 
       <p id="part-note" className="part-note">
         {shown ? (
           <>
-            <strong>{shown.name[locale]}.</strong> {shown.summary[locale]}
-          </>
-        ) : active === "task" ? (
-          <>
-            <strong>{t.task}.</strong> {t.taskNote}
+            <strong>{shown.name[locale]}.</strong>{" "}
+            {shown.id === "task"
+              ? t.taskNote
+              : shown.techniques.map((id) => TECHNIQUE_MAP[id].summary[locale]).join(" ")}
           </>
         ) : (
           t.partsAbout
         )}
       </p>
-      <ul className="parts-tray">
-        {PART_ORDER.map((id) => (
-          <li key={id}>
-            <button
-              type="button"
-              className="part-button"
-              data-state={states[id]}
-              data-active={active === id}
-              aria-pressed={id === "task" ? undefined : spec.techniques.includes(id)}
-              aria-describedby="part-note"
-              onClick={() => (id === "task" ? onTask() : onToggle(id))}
-              onFocus={() => onActive(id)}
-              onBlur={() => onActive(null)}
-              onPointerEnter={() => onActive(id)}
-              onPointerLeave={() => onActive(null)}
-            >
-              <PartIcon id={id} spec={spec} state={states[id]} />
-              <span className="min-w-0">
-                <span className="part-name">
-                  {id === "task" ? t.task : TECHNIQUE_MAP[id].name[locale]}
-                </span>
-                <span className="part-state">{stateText[states[id]]}</span>
-              </span>
-            </button>
-          </li>
+      <div className="parts-groups">
+        {RING_PARTS.map((part) => (
+          <div key={part.id} className="parts-group">
+            <h3 className="parts-group-name">{part.name[locale]}</h3>
+            <ul className="parts-tray">
+              {part.id === "task" ? (
+                <li>
+                  <button
+                    type="button"
+                    className="part-button"
+                    data-state={states.task}
+                    data-active={active === "task"}
+                    aria-describedby="part-note"
+                    onClick={onTask}
+                    onFocus={() => onActive("task")}
+                    onBlur={() => onActive(null)}
+                    onPointerEnter={() => onActive("task")}
+                    onPointerLeave={() => onActive(null)}
+                  >
+                    <span className="swatch" style={{ ["--paint" as string]: partPaint("task") }} />
+                    <span className="min-w-0">
+                      <span className="part-name">{t.task}</span>
+                      <span className="part-state">{stateText[states.task]}</span>
+                    </span>
+                  </button>
+                </li>
+              ) : (
+                part.techniques.map((id) => (
+                  <li key={id}>
+                    <button
+                      type="button"
+                      className="part-button"
+                      data-state={states[id]}
+                      data-active={active === ringPartOf(id)}
+                      aria-pressed={spec.techniques.includes(id)}
+                      aria-describedby="part-note"
+                      onClick={() => onToggle(id)}
+                      onFocus={() => onActive(ringPartOf(id))}
+                      onBlur={() => onActive(null)}
+                      onPointerEnter={() => onActive(ringPartOf(id))}
+                      onPointerLeave={() => onActive(null)}
+                    >
+                      <span className="swatch" style={{ ["--paint" as string]: partPaint(id) }} />
+                      <span className="min-w-0">
+                        <span className="part-name">{TECHNIQUE_MAP[id].name[locale]}</span>
+                        <span className="part-state">
+                          {asWritten && (id === "constraints" || id === "structured")
+                            ? t.stateWaiting
+                            : stateText[states[id]]}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))
+              )}
+            </ul>
+          </div>
         ))}
-      </ul>
+      </div>
     </section>
   );
 }
