@@ -2,7 +2,7 @@ import { detectTaskKind, needsSource, PARTS_BY_KIND, plainRequest, recommendTech
 import { hasField } from "./fields";
 import { placeFor, sortsNoText } from "./jobs";
 import { KNOWLEDGE_ROLE, RETIRED_ROLES, ROLE_BY_KIND } from "./role";
-import { askedFields, askedForm, fieldsSchema, isFieldsSchema } from "./request";
+import { askedFields, askedForm, fieldNamesFrom, fieldsSchema, isFieldsSchema } from "./request";
 import { engineRules, isLight, rulesFor } from "./rules";
 import { defaultJsonSchema } from "./spec";
 import type { Locale, OutputFormat, PromptSpec, TaskKind, TechniqueId } from "./types";
@@ -97,7 +97,10 @@ export function fittingSchema(spec: PromptSpec): string {
   const written = spec.jsonSchema.trim();
   const general = [defaultJsonSchema("en"), defaultJsonSchema("fr")];
   if (written && !general.includes(written) && !isFieldsSchema(written)) return written;
-  const fields = askedFields(ownTask(spec.task));
+  // Field names supplied as a detail win, then those named in the task:
+  // either way they are kept as written, not replaced by a general schema.
+  const supplied = spec.details?.fields ? fieldNamesFrom(spec.details.fields) : [];
+  const fields = supplied.length > 0 ? supplied : askedFields(ownTask(spec.task));
   return fields.length > 0 ? fieldsSchema(fields, spec.locale) : defaultJsonSchema(spec.locale);
 }
 

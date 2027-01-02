@@ -83,9 +83,11 @@ export function optimizePrompt(args: Record<string, unknown>) {
     faults: score.repairs.map((r) => ({ id: r.id, title: r.title, hint: r.hint, gain: r.gain })),
     questions,
     techniques: spec.techniques,
-    note: questions.length
-      ? "Answer the questions via details/context and call again for a stronger prompt. Neutral pieces are not needed for this task; do not force them."
-      : "Prompt is ready to send to the model.",
+    note: score.repairs.length
+      ? "Faults remain (see faults): resolve them before sending, e.g. contradictory constraints need the user to choose which one stands."
+      : questions.length
+        ? "Answer the questions via details/context and call again for a stronger prompt. Neutral pieces are not needed for this task; do not force them."
+        : "Prompt is ready to send to the model.",
   };
 }
 
